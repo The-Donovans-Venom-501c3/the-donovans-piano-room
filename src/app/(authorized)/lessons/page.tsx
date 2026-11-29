@@ -11,6 +11,8 @@ import { lessons, type Lesson } from "./components/Lesson";
 import VideoDetail from "./components/VideoDetailPage";
 import { useSearchParams } from "next/navigation";
 import { apiRequest } from "@/lib/api/api";
+import { getMyRbac } from "@/lib/api/rbacService";
+import { hasLiveSessionPresenterPersona } from "@/lib/auth/liveSessionAccess";
 
 interface NavItem {
   name: string;
@@ -23,8 +25,6 @@ interface CurrentUserProp {
   role: "Presenter" | "Participant";
   pronouns?: string;
 }
-
-const LIVE_SESSION_HOST_USER_ID = "p7xfhhe7le9rswpz4wace1eh";
 
 const sections: NavItem[] = [
   { name: "E-books", id: "ebooks" },
@@ -47,31 +47,68 @@ function LessonsPageContent() {
 
   const topRef = useRef<HTMLDivElement>(null);
 
-  // Load logged-in user for LiveSessionsComponent
+  // Load logged-in user for LiveSessionsComponent.
   useEffect(() => {
+    let active = true;
     apiRequest<Record<string, unknown>>("/user/", { cache: "no-store" })
       .then((res) => {
         const user = (res?.user as Record<string, unknown>) || res;
-        if (!user || !user.id) return;
-
-        const userId = String(user.id);
-        const isHost =
-          Boolean(user.isHost) ||
-          user.role === "host" ||
-          user.role === "admin" ||
-          LIVE_SESSION_HOST_USER_ID === userId;
+        if (!user || !user.id || !active) return;
 
         setCurrentUser({
-          id: userId,
+          id: String(user.id),
           name: String(user.name || user.fullName || user.firstName || "Member"),
-          role: isHost ? "Presenter" : "Participant",
+          role: "Participant",
           pronouns: user.pronouns ? String(user.pronouns) : undefined,
         });
       })
       .catch(() => {
         // Falls back to default user in LiveSessionsComponent if endpoint differs
       });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  // Presenter controls require the Live Session Presenter RBAC persona.
+  // Revalidate on focus so a newly assigned presenter does not need a full reload.
+  const currentUserId = currentUser?.id;
+  useEffect(() => {
+    if (!currentUserId) return;
+    let active = true;
+
+    const verifyPresenter = async () => {
+      try {
+        const authorization = await getMyRbac();
+        const isPresenter =
+          authorization.userId === currentUserId &&
+          hasLiveSessionPresenterPersona(authorization);
+        if (!active) return;
+        setCurrentUser((previous) =>
+          previous && previous.id === currentUserId
+            ? { ...previous, role: isPresenter ? "Presenter" : "Participant" }
+            : previous
+        );
+      } catch {
+        // Keep presenter controls hidden when authorization cannot be verified.
+        if (!active) return;
+        setCurrentUser((previous) =>
+          previous && previous.id === currentUserId
+            ? { ...previous, role: "Participant" }
+            : previous
+        );
+      }
+    };
+
+    void verifyPresenter();
+    window.addEventListener("focus", verifyPresenter);
+    window.addEventListener("pageshow", verifyPresenter);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", verifyPresenter);
+      window.removeEventListener("pageshow", verifyPresenter);
+    };
+  }, [currentUserId]);
 
   // Load initial watched IDs from localStorage (or your database API)
   useEffect(() => {
