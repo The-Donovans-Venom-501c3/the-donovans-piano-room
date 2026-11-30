@@ -101,25 +101,77 @@ export default function SignupPayment() {
             </p>
           </div>
         ) : (
-          <div className="rounded-2xl bg-[#FFF9F0] p-6 shadow-lg">
-            <button
-              type="button"
-              onClick={() => {
-                setErrorMessage(null);
-                setShowCardDialog(true);
-              }}
-              className="mb-5 w-full rounded-full bg-primary-purple px-6 py-3.5 text-base font-bold text-white hover:bg-[#601D86] transition-colors cursor-pointer shadow-md"
+          <div className="rounded-2xl border border-[#F6E2D1] bg-[#FFF9F0] p-6 shadow-sm">
+            <h2 className="mb-5 text-2xl font-bold text-primary-brown">
+              Add a payment method
+            </h2>
+
+            <section
+              aria-labelledby="signup-add-card-heading"
+              className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4"
             >
-              Pay with a credit or debit card
-            </button>
-            <p className="mb-3 text-sm font-semibold text-[#391f0f]/70">
-              Or link a PayPal account:
-            </p>
-            <PaymentMethodForm
-              onSubmit={handlePaymentSubmit}
-              isLoading={isSaving}
-              submitLabel="Save & Continue"
-            />
+              <div className="mb-3 flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
+                  1
+                </span>
+                <div>
+                  <h3
+                    id="signup-add-card-heading"
+                    className="text-base font-bold text-[#391f0f]"
+                  >
+                    Credit or debit card
+                  </h3>
+                  <p className="mt-0.5 text-sm text-[#391f0f]/65">
+                    Enter card details securely in the card window.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMessage(null);
+                  setShowCardDialog(true);
+                }}
+                className="w-full rounded-full bg-primary-purple px-6 py-3 text-base font-bold text-white shadow-md transition-colors hover:bg-[#601D86] cursor-pointer"
+              >
+                Add credit or debit card
+              </button>
+            </section>
+
+            <div className="my-5 flex items-center gap-3" aria-hidden="true">
+              <div className="h-px flex-1 bg-[#E8D8C7]" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[#391f0f]/50">
+                Or
+              </span>
+              <div className="h-px flex-1 bg-[#E8D8C7]" />
+            </div>
+
+            <section
+              aria-labelledby="signup-add-paypal-heading"
+              className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4"
+            >
+              <div className="mb-4 flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
+                  2
+                </span>
+                <div>
+                  <h3
+                    id="signup-add-paypal-heading"
+                    className="text-base font-bold text-[#391f0f]"
+                  >
+                    PayPal account
+                  </h3>
+                  <p className="mt-0.5 text-sm text-[#391f0f]/65">
+                    Link an account using the email address on your PayPal profile.
+                  </p>
+                </div>
+              </div>
+              <PaymentMethodForm
+                onSubmit={handlePaymentSubmit}
+                isLoading={isSaving}
+                submitLabel="Continue with PayPal"
+              />
+            </section>
           </div>
         )}
       </div>

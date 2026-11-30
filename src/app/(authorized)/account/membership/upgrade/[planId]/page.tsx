@@ -200,7 +200,8 @@ export default function UpgradeConfirmationPage() {
       !selectedPaymentMethod &&
       !(couponVerified && couponFinalAmount === 0)
     ) {
-      setSwitchError("Please add and select a payment method first. Linking a payment method is separate from starting a subscription — after linking, return here and click Confirm Plan Selection to approve the PayPal subscription.");
+      setSwitchError(null);
+      setShowPaymentMethodPopup(true);
       return;
     }
 
@@ -269,7 +270,7 @@ export default function UpgradeConfirmationPage() {
     setSelectedPaymentMethod(method);
   };
 
-  const handleCardAdded = (method: PaymentMethod) => {
+  const handlePaymentMethodAdded = (method: PaymentMethod) => {
     setPaymentMethods((current) => [
       ...current.filter((item) => item.vaultTokenId !== method.vaultTokenId),
       method,
@@ -615,7 +616,7 @@ export default function UpgradeConfirmationPage() {
             paymentMethods={paymentMethods}
             selectedPaymentMethod={selectedPaymentMethod}
             onPaymentMethodSelect={handlePaymentMethodChange}
-            onCardAdded={handleCardAdded}
+            onPaymentMethodAdded={handlePaymentMethodAdded}
           />
         )}
 
