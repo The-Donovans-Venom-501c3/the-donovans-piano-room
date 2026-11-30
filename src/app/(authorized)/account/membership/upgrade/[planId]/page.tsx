@@ -269,6 +269,15 @@ export default function UpgradeConfirmationPage() {
     setSelectedPaymentMethod(method);
   };
 
+  const handleCardAdded = (method: PaymentMethod) => {
+    setPaymentMethods((current) => [
+      ...current.filter((item) => item.vaultTokenId !== method.vaultTokenId),
+      method,
+    ]);
+    setSelectedPaymentMethod(method);
+    setSwitchError(null);
+  };
+
   const handleApplyCoupon = async () => {
     const code = couponCode.trim();
     if (!code) {
@@ -326,7 +335,7 @@ export default function UpgradeConfirmationPage() {
 
   const paymentButtons: ButtonConfig[] = [
     {
-      onClick: () => router.push('/account/payment-methods'),
+      onClick: () => setShowPaymentMethodPopup(true),
       text: 'Add payment method',
       disabled: false,
       loading: false,
@@ -606,6 +615,7 @@ export default function UpgradeConfirmationPage() {
             paymentMethods={paymentMethods}
             selectedPaymentMethod={selectedPaymentMethod}
             onPaymentMethodSelect={handlePaymentMethodChange}
+            onCardAdded={handleCardAdded}
           />
         )}
 

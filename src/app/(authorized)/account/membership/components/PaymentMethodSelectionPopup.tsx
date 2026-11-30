@@ -1,8 +1,10 @@
 "use client";
+import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { PaymentMethod } from "@/interfaces/membershipInterface";
 import { getPaymentMethodIcon } from "../config";
+import PayPalCardVaultDialog from "@/components/payment/PayPalCardVaultDialog";
 
 interface PaymentMethodSelectionPopupProps {
   isOpen: boolean;
@@ -10,6 +12,7 @@ interface PaymentMethodSelectionPopupProps {
   paymentMethods: PaymentMethod[];
   selectedPaymentMethod: PaymentMethod | null;
   onPaymentMethodSelect: (method: PaymentMethod) => void;
+  onCardAdded?: (method: PaymentMethod) => void | Promise<void>;
   isBeta?: boolean;
 }
 
@@ -19,14 +22,23 @@ export default function PaymentMethodSelectionPopup({
   paymentMethods,
   selectedPaymentMethod,
   onPaymentMethodSelect,
+  onCardAdded,
   isBeta = false, // Set default to false for production
 }: PaymentMethodSelectionPopupProps) {
   const router = useRouter();
+  const [showCardDialog, setShowCardDialog] = useState(false);
   if (!isOpen) return null;
 
   const validMethods = paymentMethods ? paymentMethods.filter((method) => method && method.maskedDetails) : [];
 
   const handleMethodSelect = (method: PaymentMethod) => {
+    onPaymentMethodSelect(method);
+    onClose();
+  };
+
+  const handleCardSaved = async (method: PaymentMethod) => {
+    setShowCardDialog(false);
+    await onCardAdded?.(method);
     onPaymentMethodSelect(method);
     onClose();
   };
@@ -45,6 +57,16 @@ export default function PaymentMethodSelectionPopup({
             <Image src="/Close.svg" alt="Close" width={24} height={24} />
           </button>
         </div>
+
+        {!isBeta && (
+          <button
+            type="button"
+            onClick={() => setShowCardDialog(true)}
+            className="mb-5 w-full rounded-full bg-primary-purple px-6 py-3 text-lg font-semibold text-white hover:bg-[#601D86] transition-colors cursor-pointer"
+          >
+            Add a new credit or debit card
+          </button>
+        )}
         
         <div className="space-y-4 mb-8">
           {isBeta || validMethods.length === 0 ? (
@@ -129,6 +151,13 @@ export default function PaymentMethodSelectionPopup({
           )}
         </div>
       </div>
+
+      <PayPalCardVaultDialog
+        open={showCardDialog}
+        onClose={() => setShowCardDialog(false)}
+        onSuccess={handleCardSaved}
+        setAsDefault={validMethods.length === 0}
+      />
     </div>
   );
 }

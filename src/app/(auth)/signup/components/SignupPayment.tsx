@@ -7,9 +7,12 @@ import Button1 from "@/components/atoms/Button1";
 import PaymentMethodForm, {
   PaymentMethodFormData,
 } from "@/components/payment/PaymentMethodForm";
+import PayPalCardVaultDialog from "@/components/payment/PayPalCardVaultDialog";
+import type { SignupCardResult } from "@/lib/api/membershipService";
 import {
   membershipChoiceAtom,
   membershipTypes,
+  signupFormDataAtom,
   signupPaymentMethodAtom,
   signupStepAtom,
 } from "@/utils/stores";
@@ -22,8 +25,10 @@ const FREE_MEMBERSHIPS: string[] = [
 export default function SignupPayment() {
   const setSignupStep = useSetAtom(signupStepAtom);
   const membershipChoice = useAtomValue(membershipChoiceAtom);
+  const formData = useAtomValue(signupFormDataAtom);
   const setPaymentMethod = useSetAtom(signupPaymentMethodAtom);
   const [isSaving, setIsSaving] = useState(false);
+  const [showCardDialog, setShowCardDialog] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isFreeMembership = FREE_MEMBERSHIPS.includes(membershipChoice);
@@ -36,26 +41,28 @@ export default function SignupPayment() {
     setSignupStep(3); // Navigates Jotai state directly back to Step 3 (Membership)
   };
 
+  const handleCardSaved = (card: SignupCardResult) => {
+    setShowCardDialog(false);
+    setErrorMessage(null);
+    setPaymentMethod({
+      paymentMethodType: "card",
+      signupVaultTokenId: card.signupVaultTokenId,
+      brand: card.brand,
+      last4: card.last4,
+      expiryMonth: card.expiryMonth,
+      expiryYear: card.expiryYear,
+    });
+    setSignupStep(5);
+  };
+
   const handlePaymentSubmit = async (data: PaymentMethodFormData) => {
     setIsSaving(true);
     setErrorMessage(null);
     try {
-      if (data.paymentMethodType === "paypal") {
-        setPaymentMethod({
-          paymentMethodType: "paypal",
-          paypalEmail: data.paypalEmail,
-        });
-      } else {
-        setPaymentMethod({
-          paymentMethodType: "card",
-          cardholderName: data.cardholderName,
-          brand: data.brand,
-          last4: data.last4,
-          expiryMonth: data.expiryMonth,
-          expiryYear: data.expiryYear,
-          billingZip: data.billingZip,
-        });
-      }
+      setPaymentMethod({
+        paymentMethodType: "paypal",
+        paypalEmail: data.paypalEmail,
+      });
       setSignupStep(5);
     } catch (error: any) {
       console.error("Payment step failed:", error);
@@ -95,6 +102,19 @@ export default function SignupPayment() {
           </div>
         ) : (
           <div className="rounded-2xl bg-[#FFF9F0] p-6 shadow-lg">
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMessage(null);
+                setShowCardDialog(true);
+              }}
+              className="mb-5 w-full rounded-full bg-primary-purple px-6 py-3.5 text-base font-bold text-white hover:bg-[#601D86] transition-colors cursor-pointer shadow-md"
+            >
+              Pay with a credit or debit card
+            </button>
+            <p className="mb-3 text-sm font-semibold text-[#391f0f]/70">
+              Or link a PayPal account:
+            </p>
             <PaymentMethodForm
               onSubmit={handlePaymentSubmit}
               isLoading={isSaving}
@@ -103,6 +123,13 @@ export default function SignupPayment() {
           </div>
         )}
       </div>
+
+      <PayPalCardVaultDialog
+        open={showCardDialog}
+        onClose={() => setShowCardDialog(false)}
+        onSignupSuccess={handleCardSaved}
+        signupEmail={formData?.email}
+      />
 
       {isFreeMembership && (
         <div className="pt-2 text-center">

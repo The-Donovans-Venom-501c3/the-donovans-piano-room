@@ -86,14 +86,19 @@ export const refreshOTP = async (email: string): Promise<ApiResponse> => {
 
 export const completeSignup = async (
     email: string,
-    membershipId: string | number
+    membershipId: string | number,
+    paymentMethod?: {
+        paymentMethodType: "card" | "paypal";
+        signupVaultTokenId?: string;
+        paypalEmail?: string;
+    }
 ): Promise<ApiResponse> => {
     try {
         const response = await fetch("/api/auth/complete-signup", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
-            body: JSON.stringify({ email, membershipId }),
+            body: JSON.stringify({ email, membershipId, paymentMethod }),
         });
         const data = await response.json().catch(() => null);
         return { data, ok: response.ok, status: response.status };

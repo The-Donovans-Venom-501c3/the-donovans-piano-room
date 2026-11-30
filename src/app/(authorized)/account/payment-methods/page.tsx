@@ -17,6 +17,7 @@ import { getPaymentMethodIcon } from "@/app/(authorized)/account/membership/conf
 import PaymentMethodForm, {
   PaymentMethodFormData,
 } from "@/components/payment/PaymentMethodForm";
+import PayPalCardVaultDialog from "@/components/payment/PayPalCardVaultDialog";
 import "@/styles/primary-purple-scrollbar.css";
 
 export default function PaymentMethodsPage() {
@@ -28,6 +29,7 @@ export default function PaymentMethodsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
+  const [showCardDialog, setShowCardDialog] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [confirmRemoveToken, setConfirmRemoveToken] = useState<string | null>(null);
@@ -63,6 +65,12 @@ export default function PaymentMethodsPage() {
     } else if (paypalStatus === "expired") {
       setActionMessage(null);
       setActionError("PayPal linking session expired. Please try adding the payment method again.");
+    } else if (paypalStatus === "duplicate") {
+      setActionMessage(null);
+      setActionError(
+        "This PayPal account is already saved as a payment method. Remove the existing payment method below, then add it again."
+      );
+      setShowAddForm(false);
     } else if (paypalStatus === "error") {
       setActionMessage(null);
       const reason = searchParams?.get("reason");
@@ -73,6 +81,24 @@ export default function PaymentMethodsPage() {
       }
     }
     // Remove query params to avoid sticky messages
+    try {
+      router.replace("/account/payment-methods");
+    } catch {
+      // ignore
+    }
+  }, [searchParams, router, loadPaymentMethods]);
+
+  useEffect(() => {
+    const cardStatus = searchParams?.get("card");
+    if (!cardStatus) return;
+    if (cardStatus === "verified") {
+      setActionError(null);
+      setActionMessage("Card verification completed. Refreshing your payment methods...");
+      void loadPaymentMethods();
+    } else if (cardStatus === "cancelled") {
+      setActionMessage(null);
+      setActionError("Card verification was cancelled.");
+    }
     try {
       router.replace("/account/payment-methods");
     } catch {
@@ -93,11 +119,12 @@ export default function PaymentMethodsPage() {
         ...data,
         setAsDefault: paymentMethods.length === 0,
       });
-      if (result?.approvalUrl) {
-        window.location.href = result.approvalUrl;
+      const approvalUrl = result?.approvalUrl || result?.data?.approvalUrl;
+      if (approvalUrl) {
+        window.location.href = approvalUrl;
         return;
       }
-      if (data.paymentMethodType === "paypal" && !result?.vaultTokenId && !result?.data?.vaultTokenId) {
+      if (!result?.vaultTokenId && !result?.data?.vaultTokenId) {
         throw new Error(
           "PayPal authorization isn't available yet — the backend must return an approvalUrl."
         );
@@ -106,10 +133,29 @@ export default function PaymentMethodsPage() {
       setActionMessage("Payment method added.");
       await loadPaymentMethods();
     } catch (e: any) {
+      if (e?.alreadyExists) {
+        // Already on the payment methods page — close the form and point the
+        // user at the existing method they need to remove first.
+        setShowAddForm(false);
+        setActionError(
+          e?.message ||
+            "This PayPal account is already saved. Remove the existing payment method below, then add it again."
+        );
+        await loadPaymentMethods();
+        return;
+      }
       setActionError(e?.message || "Could not add the payment method");
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleCardSaved = async () => {
+    setShowCardDialog(false);
+    setShowAddForm(false);
+    resetFeedback();
+    setActionMessage("Card added. You can now use it for membership payments.");
+    await loadPaymentMethods();
   };
 
   const handleSetDefault = async (vaultTokenId: string) => {
@@ -199,17 +245,74 @@ export default function PaymentMethodsPage() {
 
           {showAddForm && (
             <div className="mb-8 rounded-2xl bg-[#FFF9F0] border border-[#F6E2D1] p-6 shadow-sm max-w-xl">
-              <h2 className="text-2xl font-bold text-primary-brown mb-4">
+              <h2 className="text-2xl font-bold text-primary-brown mb-5">
                 Add a payment method
               </h2>
-              <PaymentMethodForm
-                onSubmit={handleAdd}
-                onCancel={() => {
+
+              <section aria-labelledby="add-card-heading" className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4">
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
+                    1
+                  </span>
+                  <div>
+                    <h3 id="add-card-heading" className="text-base font-bold text-[#391f0f]">
+                      Credit or debit card
+                    </h3>
+                    <p className="mt-0.5 text-sm text-[#391f0f]/65">
+                      Enter card details securely in the card window.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFeedback();
+                    setShowCardDialog(true);
+                  }}
+                  className="w-full rounded-full bg-primary-purple px-6 py-3 text-base font-bold text-white hover:bg-[#601D86] transition-colors cursor-pointer shadow-md"
+                >
+                  Add credit or debit card
+                </button>
+              </section>
+
+              <div className="my-5 flex items-center gap-3" aria-hidden="true">
+                <div className="h-px flex-1 bg-[#E8D8C7]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[#391f0f]/50">Or</span>
+                <div className="h-px flex-1 bg-[#E8D8C7]" />
+              </div>
+
+              <section aria-labelledby="add-paypal-heading" className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4">
+                <div className="mb-4 flex items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
+                    2
+                  </span>
+                  <div>
+                    <h3 id="add-paypal-heading" className="text-base font-bold text-[#391f0f]">
+                      PayPal account
+                    </h3>
+                    <p className="mt-0.5 text-sm text-[#391f0f]/65">
+                      Link an account using the email address on your PayPal profile.
+                    </p>
+                  </div>
+                </div>
+                <PaymentMethodForm
+                  onSubmit={handleAdd}
+                  submitLabel="Continue with PayPal"
+                  isLoading={saving}
+                />
+              </section>
+
+              <button
+                type="button"
+                onClick={() => {
                   setShowAddForm(false);
                   resetFeedback();
                 }}
-                isLoading={saving}
-              />
+                disabled={saving}
+                className="mt-5 w-full rounded-full border border-primary-purple py-3.5 text-center text-base font-bold text-primary-purple hover:bg-[#FBF5FF] transition-all cursor-pointer disabled:opacity-60"
+              >
+                Cancel
+              </button>
             </div>
           )}
 
@@ -386,6 +489,13 @@ export default function PaymentMethodsPage() {
 
         </div>
       </div>
+
+      <PayPalCardVaultDialog
+        open={showCardDialog}
+        onClose={() => setShowCardDialog(false)}
+        onSuccess={handleCardSaved}
+        setAsDefault={paymentMethods.length === 0}
+      />
     </AuthorizedWrapper1>
   );
 }

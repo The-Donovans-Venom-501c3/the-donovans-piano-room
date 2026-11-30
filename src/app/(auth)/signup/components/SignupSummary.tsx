@@ -31,6 +31,7 @@ export default function SignupSummary({ onComplete }: SignupSummaryProps) {
   const membershipChoice = useAtomValue(membershipChoiceAtom);
   const formData = useAtomValue(signupFormDataAtom);
   const appliedCoupon = useAtomValue(appliedCouponAtom);
+  const paymentMethod = useAtomValue(signupPaymentMethodAtom);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -47,6 +48,11 @@ export default function SignupSummary({ onComplete }: SignupSummaryProps) {
   const userEmail = formData?.email || "";
   const userName = formData?.fullName || "";
   const membershipId = selected ? selected.id : 3;
+  const paymentMethodLabel = !paymentMethod
+    ? "Not selected"
+    : paymentMethod.paymentMethodType === "card"
+      ? `${(paymentMethod.brand || "Card").toUpperCase()} ending in ${paymentMethod.last4 || "****"}`
+      : `PayPal${paymentMethod.paypalEmail ? ` (${paymentMethod.paypalEmail})` : ""}`;
 
   // Fixed static end date regardless of sign-up timestamp
   const END_DATE_TEXT = "Membership ends November 27, 2026";
@@ -56,7 +62,21 @@ export default function SignupSummary({ onComplete }: SignupSummaryProps) {
     setErrorMessage(null);
 
     try {
-      const result = await completeSignup(userEmail, membershipId);
+      const result = await completeSignup(
+        userEmail,
+        membershipId,
+        paymentMethod
+          ? {
+              paymentMethodType: paymentMethod.paymentMethodType,
+              ...(paymentMethod.signupVaultTokenId
+                ? { signupVaultTokenId: paymentMethod.signupVaultTokenId }
+                : {}),
+              ...(paymentMethod.paypalEmail
+                ? { paypalEmail: paymentMethod.paypalEmail }
+                : {}),
+            }
+          : undefined,
+      );
       const payload = result?.data;
 
       if (!result.ok) {
@@ -122,6 +142,14 @@ export default function SignupSummary({ onComplete }: SignupSummaryProps) {
               <p className="text-[#FACC15] font-extrabold text-xl sm:text-2xl">Email</p>
               <p className="text-white font-semibold text-lg sm:text-xl mt-1">
                 {userEmail}
+              </p>
+            </div>
+
+            {/* Payment method */}
+            <div>
+              <p className="text-[#FACC15] font-extrabold text-xl sm:text-2xl">Payment method</p>
+              <p className="text-white font-semibold text-lg sm:text-xl mt-1">
+                {paymentMethodLabel}
               </p>
             </div>
 
