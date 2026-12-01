@@ -50,12 +50,12 @@ export default function MembershipContent() {
                 <p className="text-[15px]">Bundled savings</p>
               </li>
             </ul>
-            <Link
+            {/* <Link
               className="px-auto mt-10 flex w-[100%] items-center justify-center self-center rounded-l-full rounded-r-full bg-primary-purple py-3 text-xl font-bold text-white"
               href=""
             >
               Choose plan. (Place holder. No functionality)
-            </Link>
+            </Link> */}
           </div>
           <div className=" h-[280px] w-[220px] rounded-3xl bg-[#D8BCFD] lg:w-[250px]"></div>
         </div>
@@ -100,12 +100,12 @@ export default function MembershipContent() {
                 <p className="text-[15px]">Bundled savings</p>
               </li>
             </ul>
-            <Link
+            {/* <Link
               className="px-auto mt-10 flex w-[100%] items-center justify-center self-center rounded-l-full rounded-r-full bg-primary-purple py-3 text-xl font-bold text-white"
               href=""
             >
               Choose plan. (Place holder. No functionality)
-            </Link>
+            </Link> */}
           </div>
           <div className=" h-[280px] w-[220px] rounded-3xl bg-[#D8BCFD] lg:w-[250px]"></div>
         </div>
@@ -150,12 +150,12 @@ export default function MembershipContent() {
                 <p className="text-[15px]">Bundled savings</p>
               </li>
             </ul>
-            <Link
+            {/* <Link
               className="px-auto mt-10 flex w-[100%] items-center justify-center self-center rounded-l-full rounded-r-full bg-primary-purple py-3 text-xl font-bold text-white"
               href=""
             >
               Choose plan. (Place holder. No functionality)
-            </Link>
+            </Link> */}
           </div>
           <div className=" h-[280px] w-[220px] rounded-3xl bg-[#D8BCFD] lg:w-[250px]"></div>
         </div>
