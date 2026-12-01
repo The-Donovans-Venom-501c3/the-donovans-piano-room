@@ -301,6 +301,27 @@ export async function getPaymentMethods() {
   }
 }
 
+/** Extract saved methods from supported API envelopes without requiring masked display metadata. */
+export function normalizePaymentMethodsResponse(payload: any): PaymentMethod[] {
+  const candidates = [
+    payload,
+    payload?.data,
+    payload?.data?.data,
+    payload?.paymentMethods,
+    payload?.data?.paymentMethods,
+  ];
+  const methods = candidates.find(Array.isArray);
+  if (!Array.isArray(methods)) return [];
+
+  return methods.filter(
+    (method: any) =>
+      method &&
+      typeof method.vaultTokenId === "string" &&
+      method.vaultTokenId.length > 0 &&
+      typeof method.paymentMethodType === "string",
+  ) as PaymentMethod[];
+}
+
 export interface PayPalClientTokenResponse {
   clientToken: string;
   environment: "sandbox" | "live";
@@ -575,16 +596,13 @@ export async function setDefaultPaymentMethod(vaultTokenId: string) {
     const response = await fetch(
       `/api/payment-methods/${encodeURIComponent(vaultTokenId)}/default`,
       {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        method: "PATCH",
         credentials: "include",
       },
     );
 
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
+    if (!response.ok || data?.success === false) {
       throw new Error(data.message || "Failed to set default payment method");
     }
 

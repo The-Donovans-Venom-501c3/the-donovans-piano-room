@@ -13,6 +13,7 @@ import {
   getPlanInfo, 
   getUserMembership, 
   getPaymentMethods, 
+  normalizePaymentMethodsResponse,
   previewMembershipUpgrade, 
   requestMembershipUpgrade,
   validateMembershipCouponCode,
@@ -50,6 +51,51 @@ const MEMBERSHIP_ID_MAP: Record<MembershipLevelId, string> = {
   [MembershipLevelId.BASIC]: "5",
 };
 
+function parseMembershipDate(value: string | Date): Date {
+  const raw = value instanceof Date ? value.toISOString() : value;
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00` : raw);
+}
+
+function formatMembershipDate(value?: string | Date | null): string {
+  if (!value) return "Not available";
+  const date = parseMembershipDate(value);
+  if (Number.isNaN(date.getTime())) return "Not available";
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function getProjectedEndDate(
+  levelId: MembershipLevelId,
+  startsAt: Date,
+): string | null {
+  if (levelId === MembershipLevelId.BASIC) return "9999-12-31";
+
+  const base = new Date(startsAt);
+
+  switch (levelId) {
+    case MembershipLevelId.YEAR:
+    case MembershipLevelId.FREE:
+      base.setFullYear(base.getFullYear() + 1);
+      break;
+    case MembershipLevelId.MONTH:
+      base.setMonth(base.getMonth() + 1);
+      break;
+    case MembershipLevelId.DAY:
+      base.setDate(base.getDate() + 1);
+      break;
+  }
+
+  const year = base.getFullYear();
+  const month = String(base.getMonth() + 1).padStart(2, "0");
+  const day = String(base.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function UpgradeConfirmationPage() {
   const router = useRouter();
   const params = useParams();
@@ -60,6 +106,7 @@ export default function UpgradeConfirmationPage() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
   const [upgradePreview, setUpgradePreview] = useState<UpgradePreview | null>(null);
+  const [upgradePreviewError, setUpgradePreviewError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [showBackConfirmationPopup, setShowBackConfirmationPopup] = useState(false);
@@ -129,16 +176,14 @@ export default function UpgradeConfirmationPage() {
           setShowScholarshipWarningPopup(true);
         }
         
-        const methods = paymentMethodsData.data || [];
+        const methods = normalizePaymentMethodsResponse(paymentMethodsData).filter(
+          (method) => method.paymentMethodType?.toLowerCase() === "paypal",
+        );
         setPaymentMethods(methods);
         const defaultMethod = methods.find((method: PaymentMethod) => method.isDefault) || methods[0];
         setSelectedPaymentMethod(defaultMethod);
         
-        if (
-          userMembership &&
-          userMembership.membershipType !== "basic-access" &&
-          planDetails?.levelId
-        ) {
+        if (planDetails?.levelId) {
           const newMembershipId =
             MEMBERSHIP_ID_MAP[planDetails.levelId as MembershipLevelId];
           if (newMembershipId) {
@@ -148,6 +193,11 @@ export default function UpgradeConfirmationPage() {
               setUpgradePreview(preview);
             } catch (previewError) {
               console.warn('Failed to load switch preview:', previewError);
+              if (isMounted) {
+                setUpgradePreviewError(
+                  "Plan dates could not be calculated from the server. Please refresh before confirming."
+                );
+              }
             }
           }
         }
@@ -188,6 +238,10 @@ export default function UpgradeConfirmationPage() {
     if (switching) return;
     if (!selectedPlan) {
       setSwitchError("No plan selected.");
+      return;
+    }
+    if (!upgradePreview?.effectiveDate || !upgradePreview?.projectedEndDate) {
+      setSwitchError("We could not verify the plan dates with the server. Please refresh and try again.");
       return;
     }
     if (isScholarshipPlan && !couponVerified) {
@@ -327,12 +381,17 @@ export default function UpgradeConfirmationPage() {
   };
 
   const membershipDateLabel = membership?.nextRenewalAt
-    ? new Date(membership.nextRenewalAt).toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
+    ? formatMembershipDate(membership.nextRenewalAt)
     : null;
+  const plannedStartDate = upgradePreview?.effectiveDate || null;
+  const projectedEndDate =
+    upgradePreview?.projectedEndDate ||
+    (plannedStartDate
+      ? getProjectedEndDate(
+          selectedPlan?.levelId || levelId || MembershipLevelId.MONTH,
+          parseMembershipDate(plannedStartDate),
+        )
+      : null);
 
   const paymentButtons: ButtonConfig[] = [
     {
@@ -438,7 +497,9 @@ export default function UpgradeConfirmationPage() {
                     : amountPaid === 0
                     ? `Your coupon covered the full price of your ${selectedPlan?.planName} membership, which is now active.`
                     : `Your ${selectedPlan?.planName} membership is active.${selectedPaymentMethod ? " Your saved payment method was used to start the subscription" : ""}${amountPaid !== null ? ` with a payment of $${amountPaid.toFixed(2)}` : ""}`}
-                {membershipDateLabel ? ` Your next renewal date is ${membershipDateLabel}.` : ""}
+                {membershipDateLabel
+                  ? ` Your ${selectedPlan.levelId === MembershipLevelId.DAY ? "access expiration" : "next renewal"} is ${membershipDateLabel}.`
+                  : ""}
                 {effectiveDate ? ` It took effect on ${new Date(effectiveDate).toLocaleDateString()}.` : ""}
                 {" "}Your dashboard, lessons, games, and music tools are now available.
               </p>
@@ -470,6 +531,50 @@ export default function UpgradeConfirmationPage() {
               </h1>
 
               <PlanCard plan={selectedPlan} />
+
+              <div className="mt-4 rounded-lg border border-purple-200 bg-purple-50 p-4 text-purple-950">
+                <h3 className="font-bold">Membership dates to review</h3>
+                <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div>
+                    <dt className="text-sm font-semibold text-purple-800">Starts</dt>
+                    <dd className="font-bold">{formatMembershipDate(plannedStartDate)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm font-semibold text-purple-800">
+                      {selectedPlan.levelId === MembershipLevelId.MONTH ||
+                      selectedPlan.levelId === MembershipLevelId.YEAR
+                        ? "Next renew date"
+                        : selectedPlan.levelId === MembershipLevelId.DAY
+                          ? "Expiration date"
+                          : "Access through"}
+                    </dt>
+                    <dd className="font-bold">
+                      {projectedEndDate && Number(projectedEndDate.slice(0, 4)) >= 9999
+                        ? "No scheduled end date"
+                        : formatMembershipDate(projectedEndDate)}
+                    </dd>
+                  </div>
+                </dl>
+                {upgradePreviewError && (
+                  <p role="alert" className="mt-2 text-sm font-semibold text-red-700">
+                    {upgradePreviewError}
+                  </p>
+                )}
+              </div>
+
+              {membership?.status?.toLowerCase() === "active" &&
+                membership?.nextRenewalAt &&
+                parseMembershipDate(membership.nextRenewalAt) > new Date() && (
+                  <div
+                    role="alert"
+                    className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950"
+                  >
+                    <h3 className="font-bold">Please note before confirming</h3>
+                    <p className="mt-1 text-sm sm:text-base">
+                      Changing plans ends your current membership on the day this change takes effect. Any unused time on your current plan will not be added to the new plan. No refunds.
+                    </p>
+                  </div>
+                )}
               
               {couponVerified && couponFinalAmount !== null ? (
                 <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4 text-green-900">
@@ -486,7 +591,7 @@ export default function UpgradeConfirmationPage() {
                     <div>Proration credit: ${upgradePreview.proration.prorationCredit.toFixed(2)}</div>
                     <div>Switch charge: ${upgradePreview.proration.upgradeCharge.toFixed(2)}</div>
                     <div className="font-semibold">Net amount: ${upgradePreview.proration.netAmount.toFixed(2)}</div>
-                    <div>Effective date: {new Date(upgradePreview.effectiveDate).toLocaleDateString()}</div>
+                    <div>Effective date: {formatMembershipDate(upgradePreview.effectiveDate)}</div>
                   </div>
                 </div>
               )}
@@ -581,7 +686,9 @@ export default function UpgradeConfirmationPage() {
                 last4: selectedPaymentMethod.paymentMethodType?.toLowerCase() === 'paypal' ? 'paypal' : selectedPaymentMethod.maskedDetails.last4,
                 expMonth: selectedPaymentMethod.paymentMethodType?.toLowerCase() === 'paypal' ? 0 : (selectedPaymentMethod.maskedDetails.expiryMonth ? parseInt(selectedPaymentMethod.maskedDetails.expiryMonth) : 0),
                 expYear: selectedPaymentMethod.paymentMethodType?.toLowerCase() === 'paypal' ? 0 : (selectedPaymentMethod.maskedDetails.expiryYear ? parseInt(selectedPaymentMethod.maskedDetails.expiryYear) : 0)
-              } : membership?.paymentMethodSummary}
+              } : membership?.paymentMethodSummary?.brand?.toLowerCase() === "paypal"
+                ? membership.paymentMethodSummary
+                : undefined}
               selectedPaymentMethod={selectedPaymentMethod || undefined}
               selectedPlan={selectedPlan}
               buttons={paymentButtons}

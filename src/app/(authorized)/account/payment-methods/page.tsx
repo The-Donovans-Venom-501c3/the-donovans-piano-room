@@ -9,10 +9,12 @@ import { authorizedWrapperTitles, settingsNavigation } from "@/utils/general";
 import {
   addPaymentMethod,
   getPaymentMethods,
+  getUserMembership,
   removePaymentMethod,
   setDefaultPaymentMethod,
 } from "@/lib/api/membershipService";
-import { PaymentMethod } from "@/interfaces/membershipInterface";
+import { PaymentMethod, UserMembership } from "@/interfaces/membershipInterface";
+import { isMembershipDateExpired } from "@/lib/membershipExpiration";
 import { getPaymentMethodIcon } from "@/app/(authorized)/account/membership/config";
 import PaymentMethodForm, {
   PaymentMethodFormData,
@@ -24,6 +26,9 @@ export default function PaymentMethodsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [membership, setMembership] = useState<UserMembership | null>(null);
+  const [membershipCheckLoading, setMembershipCheckLoading] = useState(true);
+  const [membershipCheckError, setMembershipCheckError] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -51,6 +56,23 @@ export default function PaymentMethodsPage() {
   useEffect(() => {
     void loadPaymentMethods();
   }, [loadPaymentMethods]);
+
+  const loadMembershipStatus = useCallback(async () => {
+    setMembershipCheckLoading(true);
+    setMembershipCheckError(false);
+    try {
+      setMembership(await getUserMembership());
+    } catch {
+      setMembership(null);
+      setMembershipCheckError(true);
+    } finally {
+      setMembershipCheckLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMembershipStatus();
+  }, [loadMembershipStatus]);
 
   useEffect(() => {
     const paypalStatus = searchParams?.get("paypal");
@@ -178,13 +200,17 @@ export default function PaymentMethodsPage() {
     try {
       await removePaymentMethod(vaultTokenId);
       setConfirmRemoveToken(null);
-      setActionMessage("Payment method removed.");
+      setActionMessage(
+        paymentMethods.filter((method) => method.status?.toLowerCase() === "active").length <= 1
+          ? "Your only saved payment method was removed. You can add another any time; this does not change any free or scholarship access."
+          : "Payment method removed. Removing a saved method does not cancel an active membership."
+      );
       await loadPaymentMethods();
     } catch (e: any) {
       const message = e?.message || "Could not remove the payment method";
       setActionError(
-        /only payment method/i.test(message)
-          ? "This is your only saved payment method. Add another payment method first, then you can remove this one."
+        /only saved payment method/i.test(message)
+          ? "This is your only saved payment method and an active paid membership is still in effect. Add another payment method before removing it. Removing a saved method does not cancel your membership."
           : message,
       );
     } finally {
@@ -197,6 +223,11 @@ export default function PaymentMethodsPage() {
   const activePaymentMethodCount = paymentMethods.filter(
     (method) => method.status?.toLowerCase() === "active",
   ).length;
+  const hasActivePaidMembership = Boolean(
+    membership?.status?.toLowerCase() === "active" &&
+      membership.isPaid &&
+      !isMembershipDateExpired(membership.nextRenewalAt),
+  );
 
   return (
     <AuthorizedWrapper1
@@ -355,6 +386,15 @@ export default function PaymentMethodsPage() {
                 const isOnlyActiveMethod =
                   method.status?.toLowerCase() === "active" &&
                   activePaymentMethodCount <= 1;
+                const isLinkedToCurrentPaidMembership =
+                  hasActivePaidMembership &&
+                  membership?.vaultTokenId === method.vaultTokenId;
+                const removalBlocked =
+                  isLinkedToCurrentPaidMembership ||
+                  (isOnlyActiveMethod &&
+                    (hasActivePaidMembership ||
+                      membershipCheckLoading ||
+                      membershipCheckError));
                 return (
                   <div
                     key={method.vaultTokenId}
@@ -421,7 +461,7 @@ export default function PaymentMethodsPage() {
                         </button>
                       )}
                       {confirming ? (
-                        isOnlyActiveMethod ? (
+                        removalBlocked ? (
                           <button
                             type="button"
                             onClick={() => setConfirmRemoveToken(null)}
@@ -463,22 +503,46 @@ export default function PaymentMethodsPage() {
                         </button>
                       )}
                     </div>
-                    {confirming && isOnlyActiveMethod && (
+                    {confirming && removalBlocked && (
                       <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
                         <p className="font-semibold">
-                          This is your only active saved payment method, so it can’t be removed yet. Add another payment method first; this one will stay available until then.
+                          {membershipCheckLoading || membershipCheckError
+                            ? "We need to verify your membership before removing this payment method. Please wait or retry the membership check; the method has not been removed."
+                            : isLinkedToCurrentPaidMembership
+                              ? "This payment method is currently linked to your active paid membership. Removing a saved payment method does not cancel that membership. Manage or cancel the membership before removing this method."
+                              : "This is your only saved payment method and an active paid membership is still in effect. Add another payment method before removing it. Removing a saved method does not cancel your membership."}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmRemoveToken(null);
-                            setShowAddForm(true);
-                            resetFeedback();
-                          }}
-                          className="mt-3 rounded-full bg-primary-purple px-5 py-2 font-bold text-white hover:bg-[#601D86] transition-colors"
-                        >
-                          Add another payment method
-                        </button>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {membershipCheckError && (
+                            <button
+                              type="button"
+                              onClick={() => void loadMembershipStatus()}
+                              className="rounded-full bg-primary-purple px-5 py-2 font-bold text-white hover:bg-[#601D86] transition-colors"
+                            >
+                              Retry check
+                            </button>
+                          )}
+                          {!membershipCheckLoading && !membershipCheckError && !isLinkedToCurrentPaidMembership && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmRemoveToken(null);
+                                setShowAddForm(true);
+                                resetFeedback();
+                              }}
+                              className="rounded-full bg-primary-purple px-5 py-2 font-bold text-white hover:bg-[#601D86] transition-colors"
+                            >
+                              Add another payment method
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {confirming && !removalBlocked && isOnlyActiveMethod && (
+                      <div className="w-full rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-green-900">
+                        <p className="font-semibold">
+                          You don’t have an active paid membership, so you can remove your only saved payment method. This won’t change any free or scholarship access, and you can add a payment method again at any time.
+                        </p>
                       </div>
                     )}
                   </div>

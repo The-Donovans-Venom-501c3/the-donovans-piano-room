@@ -12,7 +12,9 @@ import { getUserMembership } from "@/lib/api/membershipService";
 import { isMembershipDateExpired } from "@/lib/membershipExpiration";
 import { UserMembership, MembershipLevelId, Plan } from "@/interfaces/membershipInterface";
 import PlanCard from "./components/PlanCard";
+import Popup from "./components/Popup";
 import PaymentReceipt from "@/components/payment/PaymentReceipt";
+import { PopupType } from "./config";
 import "@/styles/primary-purple-scrollbar.css";
 
 // Normalize backend plan identifier (levelId, membershipId, slug, etc.)
@@ -73,6 +75,28 @@ function resolveMembershipLevelId(membership: any): MembershipLevelId {
   return MembershipLevelId.FREE;
 }
 
+function formatMembershipDate(value?: string | Date | null): string {
+  if (!value) return "Not available";
+  const raw = value instanceof Date ? value.toISOString() : value;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+  const date = new Date(dateOnly ? `${raw}T00:00:00` : raw);
+  if (Number.isNaN(date.getTime())) return "Not available";
+  const options: Intl.DateTimeFormatOptions = {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  };
+  if (!dateOnly) {
+    options.hour = "numeric";
+    options.minute = "2-digit";
+  }
+  return date.toLocaleString(undefined, options);
+}
+
+function isLifetimeEndDate(value?: string): boolean {
+  return Boolean(value && Number(value.slice(0, 4)) >= 9999);
+}
+
 export default function Page() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -80,6 +104,8 @@ export default function Page() {
   const [loading, setLoading] = useState<boolean>(true);
   const [showPlanSelection, setShowPlanSelection] = useState<boolean>(false);
   const [showPaymentReceipt, setShowPaymentReceipt] = useState(false);
+  const [pendingPlanSlug, setPendingPlanSlug] = useState<string | null>(null);
+  const [renewMessage, setRenewMessage] = useState<string | null>(null);
 
   // Derive the user's current level from their membership
   const hasCurrentPlan =
@@ -186,6 +212,21 @@ export default function Page() {
     ? availablePlans.find((p) => p.levelId === currentLevelId)
     : undefined;
 
+  const handlePlanCardSelection = (slug: string) => {
+    if (hasCurrentPlan && currentPlan && currentPlan.slug !== slug) {
+      setPendingPlanSlug(slug);
+      return;
+    }
+    router.push(`/account/membership/upgrade/${slug}`);
+  };
+
+  const confirmPlanChange = () => {
+    if (pendingPlanSlug) {
+      router.push(`/account/membership/upgrade/${pendingPlanSlug}`);
+      setPendingPlanSlug(null);
+    }
+  };
+
   useEffect(() => {
     if (searchParams?.get("payment") === "success") {
       setShowPaymentReceipt(true);
@@ -218,6 +259,11 @@ export default function Page() {
   }, []);
 
   const handleRenewClick = () => {
+    if (hasCurrentPlan) {
+      setRenewMessage("Your membership is active and has not expired. You can renew after it expires.");
+      return;
+    }
+    setRenewMessage(null);
     if (
       !currentPlan ||
       currentPlan.levelId === MembershipLevelId.FREE ||
@@ -284,9 +330,7 @@ export default function Page() {
                             ? "Apply for Scholarship"
                             : "Choose plan",
                           onClick: () =>
-                            router.push(
-                              `/account/membership/upgrade/${planItem.slug}`
-                            ),
+                            handlePlanCardSelection(planItem.slug),
                         }}
                       />
                     </div>
@@ -310,6 +354,30 @@ export default function Page() {
                     }
                     showExpirationMessage={false}
                   />
+                  <div className="mt-5 rounded-xl border border-[#F5D6B8] bg-white/70 p-4 text-sm sm:text-base text-gray-800">
+                    <h3 className="font-bold text-gray-900">Current plan dates</h3>
+                    <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div>
+                        <dt className="font-semibold text-gray-600">Started</dt>
+                        <dd className="font-bold">{formatMembershipDate(membership?.membershipStartAt)}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-gray-600">
+                          {membership?.membershipType === "24-hours"
+                            ? "Expires"
+                            : membership?.membershipType === "monthly-access" ||
+                                membership?.membershipType === "yearly-access"
+                              ? "Next renew date"
+                              : "Expiration date"}
+                        </dt>
+                        <dd className="font-bold">
+                          {isLifetimeEndDate(membership?.nextRenewalAt)
+                            ? "No scheduled end date"
+                            : formatMembershipDate(membership?.nextRenewalAt)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
                 </div>
               </div>
 
@@ -329,6 +397,11 @@ export default function Page() {
                   >
                     Renew Membership
                   </button>
+                  {renewMessage && (
+                    <p role="status" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-center font-semibold text-amber-900">
+                      {renewMessage}
+                    </p>
+                  )}
                 </div>
 
                 {/* CHANGE PLAN BOX */}
@@ -368,6 +441,21 @@ export default function Page() {
               }}
             />
           ) : null}
+
+          <Popup
+            isOpen={Boolean(pendingPlanSlug)}
+            type={PopupType.CANCEL_SWITCH}
+            customTitle="Your current plan will end"
+            customContent="Changing plans ends your current membership when the new plan takes effect. Any unused time on your current plan will not carry over. No refunds. Continue to review the new plan dates and payment details."
+            primaryButton={{
+              text: "Continue to review plan",
+              onClick: confirmPlanChange,
+            }}
+            secondaryButton={{
+              text: "Keep current plan",
+              onClick: () => setPendingPlanSlug(null),
+            }}
+          />
         </div>
       </div>
     </AuthorizedWrapper1>
