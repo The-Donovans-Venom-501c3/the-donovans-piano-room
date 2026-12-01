@@ -238,19 +238,19 @@ export default function PlanCard({
               {/* Explicit breakdown subtext for each plan */}
               {plan?.planName === "Yearly" && (
                 <div className="text-xs sm:text-sm font-bold text-gray-700 mt-0.5">
-                  $19.99/month, Billed yearly
+                  Billed yearly . $19.99/month, 
                 </div>
               )}
 
               {plan?.planName === "Monthly" && (
                 <div className="text-xs sm:text-sm font-bold text-gray-700 mt-0.5">
-                  $359.88/year, Billed monthly
+                   Billed monthly . $359.88/year total,
                 </div>
               )}
 
               {plan?.planName === "Day Pass" && (
                 <div className="text-xs sm:text-sm font-bold text-gray-700 mt-0.5">
-                  $726.35/year, Billed daily
+                  One-time payment . $726.35/year total
                 </div>
               )}
             </>

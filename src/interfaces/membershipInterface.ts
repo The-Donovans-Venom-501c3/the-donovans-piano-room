@@ -56,7 +56,8 @@ export interface UpgradePreview {
     upgradeCharge: number;
     netAmount: number;
   };
-  effectiveDate: string;
+  effectiveDate?: string;
+  projectedEndDate?: string;
 }
 
 export interface UpgradeResponse {
@@ -77,6 +78,9 @@ export interface UserMembership {
   status: MembershipStatus;
   levelId: MembershipLevelId;
   membershipType?: string;
+  isPaid?: boolean;
+  vaultTokenId?: string | null;
+  membershipStartAt?: string;
   nextRenewalAt?: string;
   autoRenew?: boolean;
   paymentMethodSummary?: PaymentMethodSummary;

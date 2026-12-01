@@ -13,7 +13,31 @@ import { isMembershipDateExpired } from "@/lib/membershipExpiration";
 import { UserMembership, MembershipLevelId, Plan } from "@/interfaces/membershipInterface";
 import PlanCard from "../components/PlanCard";
 import RenewMembership from "../components/RenewMembership";
+import Popup from "../components/Popup";
+import { PopupType } from "../config";
 import "@/styles/primary-purple-scrollbar.css";
+
+function formatMembershipDate(value?: string | Date | null): string {
+  if (!value) return "Not available";
+  const raw = value instanceof Date ? value.toISOString() : value;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+  const date = new Date(dateOnly ? `${raw}T00:00:00` : raw);
+  if (Number.isNaN(date.getTime())) return "Not available";
+  const options: Intl.DateTimeFormatOptions = {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  };
+  if (!dateOnly) {
+    options.hour = "numeric";
+    options.minute = "2-digit";
+  }
+  return date.toLocaleString(undefined, options);
+}
+
+function isLifetimeEndDate(value?: string): boolean {
+  return Boolean(value && Number(value.slice(0, 4)) >= 9999);
+}
 
 export default function MembershipPage() {
   const router = useRouter();
@@ -22,6 +46,7 @@ export default function MembershipPage() {
   
   // Default view is Current Plan Dashboard
   const [showPlanSelection, setShowPlanSelection] = useState<boolean>(false);
+  const [pendingPlanSlug, setPendingPlanSlug] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -147,7 +172,18 @@ export default function MembershipPage() {
   const currentPlan = availablePlans.find((p) => p.isCurrent);
 
   const handleSelectPlanToUpgrade = (slug: string) => {
+    if (hasCurrentPlan && currentPlan && currentPlan.slug !== slug) {
+      setPendingPlanSlug(slug);
+      return;
+    }
     router.push(`/account/membership/upgrade/${slug}`);
+  };
+
+  const confirmPlanChange = () => {
+    if (pendingPlanSlug) {
+      router.push(`/account/membership/upgrade/${pendingPlanSlug}`);
+      setPendingPlanSlug(null);
+    }
   };
 
   const handleRenewClick = () => {
@@ -235,6 +271,30 @@ export default function MembershipPage() {
                     showExpirationMessage={false}
                     showCurrentInHeader={true}
                   />
+                  <div className="mt-5 rounded-xl border border-[#F5D6B8] bg-white/70 p-4 text-sm sm:text-base text-gray-800">
+                    <h3 className="font-bold text-gray-900">Current plan dates</h3>
+                    <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div>
+                        <dt className="font-semibold text-gray-600">Started</dt>
+                        <dd className="font-bold">{formatMembershipDate(membership?.membershipStartAt)}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-gray-600">
+                          {membership?.membershipType === "24-hours"
+                            ? "Expires"
+                            : membership?.membershipType === "monthly-access" ||
+                                membership?.membershipType === "yearly-access"
+                              ? "Next renew date"
+                              : "Expiration date"}
+                        </dt>
+                        <dd className="font-bold">
+                          {isLifetimeEndDate(membership?.nextRenewalAt)
+                            ? "No scheduled end date"
+                            : formatMembershipDate(membership?.nextRenewalAt)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
                 </div>
               </div>
 
@@ -243,6 +303,7 @@ export default function MembershipPage() {
                 <div className="bg-white p-2 rounded-3xl border-2 border-gray-100 shadow-md flex-1 flex flex-col justify-center">
                   <RenewMembership
                     nextRenewalAt={membership?.nextRenewalAt}
+                    isActiveUnexpired={hasCurrentPlan}
                     isBeta={false}
                     onRenewClick={handleRenewClick}
                   />
@@ -265,6 +326,21 @@ export default function MembershipPage() {
           )}
         </div>
       </div>
+
+      <Popup
+        isOpen={Boolean(pendingPlanSlug)}
+        type={PopupType.CANCEL_SWITCH}
+        customTitle="Your current plan will end"
+        customContent="Changing plans ends your current membership when the new plan takes effect. Any unused time on your current plan will not carry over. No refunds. Continue to review the new plan dates and payment details."
+        primaryButton={{
+          text: "Continue to review plan",
+          onClick: confirmPlanChange,
+        }}
+        secondaryButton={{
+          text: "Keep current plan",
+          onClick: () => setPendingPlanSlug(null),
+        }}
+      />
     </AuthorizedWrapper1>
   );
 }

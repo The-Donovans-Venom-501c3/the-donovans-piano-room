@@ -91,6 +91,7 @@ export interface SignupPaymentMethod {
   billingZip?: string;
   paypalEmail?: string;
   vaultTokenId?: string;
+  signupVaultTokenId?: string;
 }
 
 export const signupPaymentMethodAtom = atom<SignupPaymentMethod | null>(null);
