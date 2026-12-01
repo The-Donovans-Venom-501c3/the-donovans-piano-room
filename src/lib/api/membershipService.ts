@@ -1,3 +1,5 @@
+import type { PaymentMethod } from "@/interfaces/membershipInterface";
+
 export async function getMembershipById({ memberId }: { memberId: string }) {
   try {
     if (!memberId) {
@@ -299,6 +301,222 @@ export async function getPaymentMethods() {
   }
 }
 
+/** Extract saved methods from supported API envelopes without requiring masked display metadata. */
+export function normalizePaymentMethodsResponse(payload: any): PaymentMethod[] {
+  const candidates = [
+    payload,
+    payload?.data,
+    payload?.data?.data,
+    payload?.paymentMethods,
+    payload?.data?.paymentMethods,
+  ];
+  const methods = candidates.find(Array.isArray);
+  if (!Array.isArray(methods)) return [];
+
+  return methods.filter(
+    (method: any) =>
+      method &&
+      typeof method.vaultTokenId === "string" &&
+      method.vaultTokenId.length > 0 &&
+      typeof method.paymentMethodType === "string",
+  ) as PaymentMethod[];
+}
+
+export interface PayPalClientTokenResponse {
+  clientToken: string;
+  environment: "sandbox" | "live";
+}
+
+export interface CardSetupTokenResponse {
+  vaultSetupTokenId: string;
+  environment?: "sandbox" | "live";
+}
+
+export interface FinalizeCardPaymentTokenResponse {
+  success?: boolean;
+  message?: string;
+  data?: PaymentMethod;
+}
+
+/** Browser-safe token used to initialize the PayPal v6 JavaScript SDK. */
+export async function getPayPalClientToken(): Promise<PayPalClientTokenResponse> {
+  try {
+    const response = await fetch("/api/payment-methods/paypal/client-token", {
+      method: "GET",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to initialize secure card entry");
+    }
+    const clientToken = data?.data?.clientToken || data?.clientToken;
+    if (!clientToken) {
+      throw new Error("PayPal did not return a client token");
+    }
+    return {
+      clientToken,
+      environment: data?.data?.environment || data?.environment || "sandbox",
+    };
+  } catch (error: any) {
+    throw new Error(
+      error.message || "An error occurred while initializing secure card entry",
+    );
+  }
+}
+
+/** Creates an empty setup token that PayPal card fields securely populate. */
+export async function createCardSetupToken(
+  setAsDefault = false,
+): Promise<CardSetupTokenResponse> {
+  try {
+    const response = await fetch("/api/payment-methods/card/setup-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ setAsDefault }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to start secure card entry");
+    }
+    const vaultSetupTokenId =
+      data?.data?.vaultSetupTokenId || data?.vaultSetupTokenId;
+    if (!vaultSetupTokenId) {
+      throw new Error("PayPal did not return a card setup token");
+    }
+    return {
+      vaultSetupTokenId,
+      environment: data?.data?.environment || data?.environment,
+    };
+  } catch (error: any) {
+    throw new Error(
+      error.message || "An error occurred while starting secure card entry",
+    );
+  }
+}
+
+/** Exchanges an approved setup token for a saved payment token. */
+export async function finalizeCardPaymentToken(payload: {
+  vaultSetupTokenId: string;
+  setAsDefault?: boolean;
+}): Promise<FinalizeCardPaymentTokenResponse> {
+  try {
+    const response = await fetch("/api/payment-methods/card/payment-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to save the card");
+    }
+    return data;
+  } catch (error: any) {
+    throw new Error(
+      error.message || "An error occurred while saving the card",
+    );
+  }
+}
+
+export interface SignupCardResult {
+  signupVaultTokenId: string;
+  paymentMethodType: "card";
+  last4?: string;
+  brand?: string;
+  expiryMonth?: string;
+  expiryYear?: string;
+}
+
+/** SDK token for the signup card form (no session exists yet). */
+export async function getSignupPayPalClientToken(
+  email: string,
+): Promise<PayPalClientTokenResponse> {
+  try {
+    const response = await fetch(
+      `/api/auth/signup/paypal/client-token?email=${encodeURIComponent(email)}`,
+      {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        cache: "no-store",
+      },
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to initialize secure card entry");
+    }
+    const clientToken = data?.data?.clientToken || data?.clientToken;
+    if (!clientToken) {
+      throw new Error("PayPal did not return a client token");
+    }
+    return {
+      clientToken,
+      environment: data?.data?.environment || data?.environment || "sandbox",
+    };
+  } catch (error: any) {
+    throw new Error(
+      error.message ||
+        "An error occurred while initializing secure card entry",
+    );
+  }
+}
+
+export async function createSignupCardSetupToken(
+  email: string,
+): Promise<CardSetupTokenResponse> {
+  try {
+    const response = await fetch("/api/auth/signup/card/setup-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to start secure card entry");
+    }
+    const vaultSetupTokenId =
+      data?.data?.vaultSetupTokenId || data?.vaultSetupTokenId;
+    if (!vaultSetupTokenId) {
+      throw new Error("PayPal did not return a card setup token");
+    }
+    return {
+      vaultSetupTokenId,
+      environment: data?.data?.environment || data?.environment,
+    };
+  } catch (error: any) {
+    throw new Error(
+      error.message || "An error occurred while starting secure card entry",
+    );
+  }
+}
+
+export async function finalizeSignupCardPaymentToken(
+  email: string,
+  vaultSetupTokenId: string,
+): Promise<{ data?: SignupCardResult; message?: string }> {
+  try {
+    const response = await fetch("/api/auth/signup/card/payment-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email, vaultSetupTokenId }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to save the card");
+    }
+    return data;
+  } catch (error: any) {
+    throw new Error(
+      error.message || "An error occurred while saving the card",
+    );
+  }
+}
+
 export interface NewPaymentMethodPayload {
   paymentMethodType: "card" | "paypal";
   cardholderName?: string;
@@ -308,8 +526,6 @@ export interface NewPaymentMethodPayload {
   expiryYear?: string;
   billingZip?: string;
   paypalEmail?: string;
-  cardNumber?: string;
-  cvv?: string;
   vaultTokenId?: string;
   setAsDefault?: boolean;
 }
@@ -326,8 +542,16 @@ export async function addPaymentMethod(payload: NewPaymentMethodPayload) {
     });
 
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to add payment method");
+    // Some backend error branches historically returned HTTP 200 with
+    // { success: false }, so check both the status and the body.
+    if (!response.ok || data?.success === false) {
+      const error: any = new Error(
+        data.message || "Failed to add payment method"
+      );
+      error.status = response.status;
+      error.alreadyExists = !!data?.alreadyExists;
+      error.vaultTokenId = data?.vaultTokenId;
+      throw error;
     }
 
     return data;
@@ -372,16 +596,13 @@ export async function setDefaultPaymentMethod(vaultTokenId: string) {
     const response = await fetch(
       `/api/payment-methods/${encodeURIComponent(vaultTokenId)}/default`,
       {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        method: "PATCH",
         credentials: "include",
       },
     );
 
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
+    if (!response.ok || data?.success === false) {
       throw new Error(data.message || "Failed to set default payment method");
     }
 

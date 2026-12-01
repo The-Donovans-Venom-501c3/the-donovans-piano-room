@@ -9,25 +9,32 @@ import { authorizedWrapperTitles, settingsNavigation } from "@/utils/general";
 import {
   addPaymentMethod,
   getPaymentMethods,
+  getUserMembership,
   removePaymentMethod,
   setDefaultPaymentMethod,
 } from "@/lib/api/membershipService";
-import { PaymentMethod } from "@/interfaces/membershipInterface";
+import { PaymentMethod, UserMembership } from "@/interfaces/membershipInterface";
+import { isMembershipDateExpired } from "@/lib/membershipExpiration";
 import { getPaymentMethodIcon } from "@/app/(authorized)/account/membership/config";
 import PaymentMethodForm, {
   PaymentMethodFormData,
 } from "@/components/payment/PaymentMethodForm";
+import PayPalCardVaultDialog from "@/components/payment/PayPalCardVaultDialog";
 import "@/styles/primary-purple-scrollbar.css";
 
 export default function PaymentMethodsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [membership, setMembership] = useState<UserMembership | null>(null);
+  const [membershipCheckLoading, setMembershipCheckLoading] = useState(true);
+  const [membershipCheckError, setMembershipCheckError] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
+  const [showCardDialog, setShowCardDialog] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [confirmRemoveToken, setConfirmRemoveToken] = useState<string | null>(null);
@@ -50,6 +57,23 @@ export default function PaymentMethodsPage() {
     void loadPaymentMethods();
   }, [loadPaymentMethods]);
 
+  const loadMembershipStatus = useCallback(async () => {
+    setMembershipCheckLoading(true);
+    setMembershipCheckError(false);
+    try {
+      setMembership(await getUserMembership());
+    } catch {
+      setMembership(null);
+      setMembershipCheckError(true);
+    } finally {
+      setMembershipCheckLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMembershipStatus();
+  }, [loadMembershipStatus]);
+
   useEffect(() => {
     const paypalStatus = searchParams?.get("paypal");
     if (!paypalStatus) return;
@@ -63,6 +87,12 @@ export default function PaymentMethodsPage() {
     } else if (paypalStatus === "expired") {
       setActionMessage(null);
       setActionError("PayPal linking session expired. Please try adding the payment method again.");
+    } else if (paypalStatus === "duplicate") {
+      setActionMessage(null);
+      setActionError(
+        "This PayPal account is already saved as a payment method. Remove the existing payment method below, then add it again."
+      );
+      setShowAddForm(false);
     } else if (paypalStatus === "error") {
       setActionMessage(null);
       const reason = searchParams?.get("reason");
@@ -73,6 +103,24 @@ export default function PaymentMethodsPage() {
       }
     }
     // Remove query params to avoid sticky messages
+    try {
+      router.replace("/account/payment-methods");
+    } catch {
+      // ignore
+    }
+  }, [searchParams, router, loadPaymentMethods]);
+
+  useEffect(() => {
+    const cardStatus = searchParams?.get("card");
+    if (!cardStatus) return;
+    if (cardStatus === "verified") {
+      setActionError(null);
+      setActionMessage("Card verification completed. Refreshing your payment methods...");
+      void loadPaymentMethods();
+    } else if (cardStatus === "cancelled") {
+      setActionMessage(null);
+      setActionError("Card verification was cancelled.");
+    }
     try {
       router.replace("/account/payment-methods");
     } catch {
@@ -93,11 +141,12 @@ export default function PaymentMethodsPage() {
         ...data,
         setAsDefault: paymentMethods.length === 0,
       });
-      if (result?.approvalUrl) {
-        window.location.href = result.approvalUrl;
+      const approvalUrl = result?.approvalUrl || result?.data?.approvalUrl;
+      if (approvalUrl) {
+        window.location.href = approvalUrl;
         return;
       }
-      if (data.paymentMethodType === "paypal" && !result?.vaultTokenId && !result?.data?.vaultTokenId) {
+      if (!result?.vaultTokenId && !result?.data?.vaultTokenId) {
         throw new Error(
           "PayPal authorization isn't available yet — the backend must return an approvalUrl."
         );
@@ -106,10 +155,29 @@ export default function PaymentMethodsPage() {
       setActionMessage("Payment method added.");
       await loadPaymentMethods();
     } catch (e: any) {
+      if (e?.alreadyExists) {
+        // Already on the payment methods page — close the form and point the
+        // user at the existing method they need to remove first.
+        setShowAddForm(false);
+        setActionError(
+          e?.message ||
+            "This PayPal account is already saved. Remove the existing payment method below, then add it again."
+        );
+        await loadPaymentMethods();
+        return;
+      }
       setActionError(e?.message || "Could not add the payment method");
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleCardSaved = async () => {
+    setShowCardDialog(false);
+    setShowAddForm(false);
+    resetFeedback();
+    setActionMessage("Card added. You can now use it for membership payments.");
+    await loadPaymentMethods();
   };
 
   const handleSetDefault = async (vaultTokenId: string) => {
@@ -132,13 +200,17 @@ export default function PaymentMethodsPage() {
     try {
       await removePaymentMethod(vaultTokenId);
       setConfirmRemoveToken(null);
-      setActionMessage("Payment method removed.");
+      setActionMessage(
+        paymentMethods.filter((method) => method.status?.toLowerCase() === "active").length <= 1
+          ? "Your only saved payment method was removed. You can add another any time; this does not change any free or scholarship access."
+          : "Payment method removed. Removing a saved method does not cancel an active membership."
+      );
       await loadPaymentMethods();
     } catch (e: any) {
       const message = e?.message || "Could not remove the payment method";
       setActionError(
-        /only payment method/i.test(message)
-          ? "This is your only saved payment method. Add another payment method first, then you can remove this one."
+        /only saved payment method/i.test(message)
+          ? "This is your only saved payment method and an active paid membership is still in effect. Add another payment method before removing it. Removing a saved method does not cancel your membership."
           : message,
       );
     } finally {
@@ -151,6 +223,11 @@ export default function PaymentMethodsPage() {
   const activePaymentMethodCount = paymentMethods.filter(
     (method) => method.status?.toLowerCase() === "active",
   ).length;
+  const hasActivePaidMembership = Boolean(
+    membership?.status?.toLowerCase() === "active" &&
+      membership.isPaid &&
+      !isMembershipDateExpired(membership.nextRenewalAt),
+  );
 
   return (
     <AuthorizedWrapper1
@@ -199,17 +276,74 @@ export default function PaymentMethodsPage() {
 
           {showAddForm && (
             <div className="mb-8 rounded-2xl bg-[#FFF9F0] border border-[#F6E2D1] p-6 shadow-sm max-w-xl">
-              <h2 className="text-2xl font-bold text-primary-brown mb-4">
+              <h2 className="text-2xl font-bold text-primary-brown mb-5">
                 Add a payment method
               </h2>
-              <PaymentMethodForm
-                onSubmit={handleAdd}
-                onCancel={() => {
+
+              <section aria-labelledby="add-card-heading" className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4">
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
+                    1
+                  </span>
+                  <div>
+                    <h3 id="add-card-heading" className="text-base font-bold text-[#391f0f]">
+                      Credit or debit card
+                    </h3>
+                    <p className="mt-0.5 text-sm text-[#391f0f]/65">
+                      Enter card details securely in the card window.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFeedback();
+                    setShowCardDialog(true);
+                  }}
+                  className="w-full rounded-full bg-primary-purple px-6 py-3 text-base font-bold text-white hover:bg-[#601D86] transition-colors cursor-pointer shadow-md"
+                >
+                  Add credit or debit card
+                </button>
+              </section>
+
+              <div className="my-5 flex items-center gap-3" aria-hidden="true">
+                <div className="h-px flex-1 bg-[#E8D8C7]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[#391f0f]/50">Or</span>
+                <div className="h-px flex-1 bg-[#E8D8C7]" />
+              </div>
+
+              <section aria-labelledby="add-paypal-heading" className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4">
+                <div className="mb-4 flex items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
+                    2
+                  </span>
+                  <div>
+                    <h3 id="add-paypal-heading" className="text-base font-bold text-[#391f0f]">
+                      PayPal account
+                    </h3>
+                    <p className="mt-0.5 text-sm text-[#391f0f]/65">
+                      Link an account using the email address on your PayPal profile.
+                    </p>
+                  </div>
+                </div>
+                <PaymentMethodForm
+                  onSubmit={handleAdd}
+                  submitLabel="Continue with PayPal"
+                  isLoading={saving}
+                />
+              </section>
+
+              <button
+                type="button"
+                onClick={() => {
                   setShowAddForm(false);
                   resetFeedback();
                 }}
-                isLoading={saving}
-              />
+                disabled={saving}
+                className="mt-5 w-full rounded-full border border-primary-purple py-3.5 text-center text-base font-bold text-primary-purple hover:bg-[#FBF5FF] transition-all cursor-pointer disabled:opacity-60"
+              >
+                Cancel
+              </button>
             </div>
           )}
 
@@ -252,6 +386,15 @@ export default function PaymentMethodsPage() {
                 const isOnlyActiveMethod =
                   method.status?.toLowerCase() === "active" &&
                   activePaymentMethodCount <= 1;
+                const isLinkedToCurrentPaidMembership =
+                  hasActivePaidMembership &&
+                  membership?.vaultTokenId === method.vaultTokenId;
+                const removalBlocked =
+                  isLinkedToCurrentPaidMembership ||
+                  (isOnlyActiveMethod &&
+                    (hasActivePaidMembership ||
+                      membershipCheckLoading ||
+                      membershipCheckError));
                 return (
                   <div
                     key={method.vaultTokenId}
@@ -318,7 +461,7 @@ export default function PaymentMethodsPage() {
                         </button>
                       )}
                       {confirming ? (
-                        isOnlyActiveMethod ? (
+                        removalBlocked ? (
                           <button
                             type="button"
                             onClick={() => setConfirmRemoveToken(null)}
@@ -360,22 +503,46 @@ export default function PaymentMethodsPage() {
                         </button>
                       )}
                     </div>
-                    {confirming && isOnlyActiveMethod && (
+                    {confirming && removalBlocked && (
                       <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
                         <p className="font-semibold">
-                          This is your only active saved payment method, so it can’t be removed yet. Add another payment method first; this one will stay available until then.
+                          {membershipCheckLoading || membershipCheckError
+                            ? "We need to verify your membership before removing this payment method. Please wait or retry the membership check; the method has not been removed."
+                            : isLinkedToCurrentPaidMembership
+                              ? "This payment method is currently linked to your active paid membership. Removing a saved payment method does not cancel that membership. Manage or cancel the membership before removing this method."
+                              : "This is your only saved payment method and an active paid membership is still in effect. Add another payment method before removing it. Removing a saved method does not cancel your membership."}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmRemoveToken(null);
-                            setShowAddForm(true);
-                            resetFeedback();
-                          }}
-                          className="mt-3 rounded-full bg-primary-purple px-5 py-2 font-bold text-white hover:bg-[#601D86] transition-colors"
-                        >
-                          Add another payment method
-                        </button>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {membershipCheckError && (
+                            <button
+                              type="button"
+                              onClick={() => void loadMembershipStatus()}
+                              className="rounded-full bg-primary-purple px-5 py-2 font-bold text-white hover:bg-[#601D86] transition-colors"
+                            >
+                              Retry check
+                            </button>
+                          )}
+                          {!membershipCheckLoading && !membershipCheckError && !isLinkedToCurrentPaidMembership && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmRemoveToken(null);
+                                setShowAddForm(true);
+                                resetFeedback();
+                              }}
+                              className="rounded-full bg-primary-purple px-5 py-2 font-bold text-white hover:bg-[#601D86] transition-colors"
+                            >
+                              Add another payment method
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {confirming && !removalBlocked && isOnlyActiveMethod && (
+                      <div className="w-full rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-green-900">
+                        <p className="font-semibold">
+                          You don’t have an active paid membership, so you can remove your only saved payment method. This won’t change any free or scholarship access, and you can add a payment method again at any time.
+                        </p>
                       </div>
                     )}
                   </div>
@@ -386,6 +553,13 @@ export default function PaymentMethodsPage() {
 
         </div>
       </div>
+
+      <PayPalCardVaultDialog
+        open={showCardDialog}
+        onClose={() => setShowCardDialog(false)}
+        onSuccess={handleCardSaved}
+        setAsDefault={paymentMethods.length === 0}
+      />
     </AuthorizedWrapper1>
   );
 }

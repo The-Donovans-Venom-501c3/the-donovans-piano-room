@@ -1,7 +1,6 @@
 /**
- * Membership expiration values are backed by PostgreSQL DATE columns. They
- * remain valid through the named calendar day, rather than expiring at midnight
- * at its start.
+ * Timestamp expiration values expire at their exact instant. Legacy date-only
+ * values remain valid through the named calendar day.
  */
 export function isMembershipDateExpired(
   expiration: string | Date | null | undefined,
@@ -12,16 +11,12 @@ export function isMembershipDateExpired(
   const value =
     expiration instanceof Date ? expiration.toISOString() : expiration;
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  const midnightDateTime = /^(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.000)?Z$/.exec(
-    value,
-  );
-  const dateParts = dateOnly ?? midnightDateTime;
 
-  if (dateParts) {
+  if (dateOnly) {
     const expiresAt = Date.UTC(
-      Number(dateParts[1]),
-      Number(dateParts[2]) - 1,
-      Number(dateParts[3]) + 1,
+      Number(dateOnly[1]),
+      Number(dateOnly[2]) - 1,
+      Number(dateOnly[3]) + 1,
     );
     return expiresAt <= now.getTime();
   }
