@@ -43,6 +43,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import ScaleOptions from "../../components/QuizSection/Options/ScaleOptions/ScaleOptions";
+import GamesTabSwitcher, { type GamesTab } from "@/components/GamesTabSwitcher/GamesTabSwitcher";
 
 import "./Home.scss";
 
@@ -195,7 +196,7 @@ export default function Home() {
   const [selectedGameKey, setSelectedGameKey] = useState<GameType>("note");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [selectedLevel, setSelectedLevel] = useState<DifficultyLevel | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "report">("dashboard");
+  const [activeTab, setActiveTab] = useState<GamesTab>("dashboard");
   const setLoadingState = useSetAtom(loadingStateAtom);
   const setQuizState = useSetAtom(quizStateAtom);
   const [score, setScore] = useAtom(scoreAtom);
@@ -672,22 +673,7 @@ export default function Home() {
           <div className="dashboard-header">
             <h1 className="page-title">Games</h1>
           </div>
-          <div className={`tab-switcher-pill ${
-            activeTab === "dashboard" ? "dashboard-active" : "report-active"
-          }`}>
-            <button
-              className={`tab ${activeTab === "dashboard" ? "active" : ""}`}
-              onClick={() => setActiveTab("dashboard")}
-            >
-              Games dashboard
-            </button>
-            <button
-              className={`tab ${activeTab === "report" ? "active" : ""}`}
-              onClick={() => setActiveTab("report")}
-            >
-              Games&apos; report
-            </button>
-          </div>
+          <GamesTabSwitcher activeTab={activeTab} onChange={setActiveTab} />
           {activeTab === "report" && (
             <Report onSelectGame={handleSelectGame} />
           )}
