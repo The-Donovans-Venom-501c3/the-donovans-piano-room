@@ -24,7 +24,7 @@ export default function PlayroomPage() {
       <GamesTabSwitcher activeTab={activeTab} onChange={setActiveTab} />
       {activeTab === "dashboard" && (
         <GameBreakIntro
-          description="Woohoo! It's time for some musical fun and games!"
+          description="Woohoo! It&apos;s time for some musical fun and games!"
           prompt="Pick a super-fun music game!"
         />
       )}
