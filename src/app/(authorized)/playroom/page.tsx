@@ -29,7 +29,10 @@ export default function PlayroomPage() {
         />
       )}
       {activeTab === "report" && (
-        <>{/* TODO: Playroom report */}</>
+        <p>
+          {/* TODO: Playroom report */}
+          Coming soon!
+        </p>
       )}
     </AuthorizedWrapper2>
   );
