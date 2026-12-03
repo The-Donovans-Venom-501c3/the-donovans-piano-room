@@ -6,6 +6,7 @@ import AuthorizedWrapper2 from "@/components/ContentWrappers/authorized-1/Author
 import { authorizedWrapperTitles } from "@/utils/general";
 import { nav4leftLinks } from "@/utils/stores";
 import GamesTabSwitcher, { type GamesTab } from "@/components/GamesTabSwitcher/GamesTabSwitcher";
+import GameBreakIntro from "@/components/GameBreakIntro/GameBreakIntro";
 
 export default function PlayroomPage() {
   const [activeTab, setActiveTab] = useState<GamesTab>("dashboard");
@@ -21,6 +22,15 @@ export default function PlayroomPage() {
       }
     >
       <GamesTabSwitcher activeTab={activeTab} onChange={setActiveTab} />
+      {activeTab === "dashboard" && (
+        <GameBreakIntro
+          description="Woohoo! It's time for some musical fun and games!"
+          prompt="Pick a super-fun music game!"
+        />
+      )}
+      {activeTab === "report" && (
+        <>{/* TODO: Playroom report */}</>
+      )}
     </AuthorizedWrapper2>
   );
 }

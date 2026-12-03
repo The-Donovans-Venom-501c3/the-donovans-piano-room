@@ -44,6 +44,7 @@ import {
 } from "@dnd-kit/core";
 import ScaleOptions from "../../components/QuizSection/Options/ScaleOptions/ScaleOptions";
 import GamesTabSwitcher, { type GamesTab } from "@/components/GamesTabSwitcher/GamesTabSwitcher";
+import GameBreakIntro from "@/components/GameBreakIntro/GameBreakIntro";
 
 import "./Home.scss";
 
@@ -64,7 +65,6 @@ const greyPadlockIcon = "/games/Grey padlock.svg";
 
 // Background & Character Assets
 const yellowMascot = "/games/Character_Loading.svg";
-const yellowGuy = "/games/yellowGuy.svg";
 const mascotShadow = "/games/Character_Ellipse.svg";
 const purpleSpotlightBeam = "/games/HomePageLight.svg";
 const musicStand = "/games/Music_stand.svg";
@@ -679,18 +679,10 @@ export default function Home() {
           )}
           {activeTab === "dashboard" && (
           <div className="whole-page-layout">
-            <div className="hero-section">
-              <div className="mascot-wrapper">
-                <img src={yellowGuy} alt="Yellow Headphone Mascot" className="mascot-img" />
-              </div>
-              <h2 className="main-heading font-montserrat">
-                Let&apos;s take a<br />game break!
-              </h2>
-              <p className="sub-description">
-                Test your skills with engaging games that challenge your memory and rhythm recognition while having some musical fun.
-              </p>
-              <p className="action-prompt">Choose a game you want to play!</p>
-            </div>
+            <GameBreakIntro
+              description="Test your skills with engaging games that challenge your memory and rhythm recognition while having some musical fun."
+              prompt="Choose a game you want to play!"
+            />
             <div className="right-content-section">
               <div className="buttonContainer">
                 <Button
