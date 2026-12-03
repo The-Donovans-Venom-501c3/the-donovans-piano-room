@@ -69,7 +69,7 @@ export const authorizedWrapperTitles = {
   Lessons: "Lessons",
   Dashboard: "Dashboard",
   Planner: "Planner",
-  Playroom: "Playroom",
+  Playroom: "The Playroom",
   Admin: "Admin",
 };
 
