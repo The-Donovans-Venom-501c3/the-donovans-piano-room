@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useSetAtom, useAtom } from "jotai";
-import { Button } from "./button";
+import GameCard from "@/components/GameCard/GameCard";
 import Report from "../Report/Report";
 import {
   appStateAtom,
@@ -685,85 +685,58 @@ export default function Home() {
             />
             <div className="right-content-section">
               <div className="buttonContainer">
-                <Button
+                <GameCard
                   icon={NoteIdentification}
-                  hoverIcon={NoteIdentification}
                   title="Note identification"
                   tips="Identify the note on the staff"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("note", "Note Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={ChordIdentification}
-                  hoverIcon={ChordIdentification}
                   title="Chord identification"
                   tips="Identify the chord on the staff"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("chord", "Chord Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={KeySignature}
-                  hoverIcon={KeySignature}
                   title="Key Signature identification"
                   tips="Identify key signatures"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("key", "Key Signature Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={MajorMinor}
-                  hoverIcon={MajorMinor}
                   title="Major-minor identification"
                   tips="Identify major/minor chords"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("major-minor", "Major-minor Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={LedgerLine}
-                  hoverIcon={LedgerLine}
                   title="Ledger line addition"
                   tips="Identify notes on ledger lines"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("ledger", "Ledger Line Addition Game")}
                 />
-                <Button
+                <GameCard
                   icon={VirtualInstrument}
-                  hoverIcon={VirtualInstrument}
                   title="Music x Math"
                   tips="Count beats, notes, and rests"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("math", "Music x Math Game")}
                 />
-                <Button
+                <GameCard
                   icon={ScaleIdentification}
-                  hoverIcon={ScaleIdentification}
                   title="Scale identification"
                   tips="Identify musical scales"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("scale", "Scale Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={IntervalIdentification}
-                  hoverIcon={IntervalIdentification}
                   title="Interval identification"
                   tips="Identify pitch intervals"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("interval", "Interval Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={VirtualInstrument}
-                  hoverIcon={VirtualInstrument}
                   title="Music is Reading"
                   tips="Find the missing letters"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("reading", "Music is Reading Game")}
                 />
               </div>
