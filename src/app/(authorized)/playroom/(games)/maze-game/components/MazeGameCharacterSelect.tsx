@@ -2,38 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import Image from "next/image";
-
-export type MazeCharacter = "crescendo" | "melody" | "allegro";
-
-const characters: {
-  id: MazeCharacter;
-  name: string;
-  src: string;
-  width: number;
-  tileClassName: string;
-}[] = [
-  {
-    id: "crescendo",
-    name: "Crescendo the Cat",
-    src: "/games/playroom/characterCrescendo.svg",
-    width: 145,
-    tileClassName: "hover:bg-[#CDF2FF] focus-visible:bg-[#CDF2FF] active:bg-[#CDF2FF]",
-  },
-  {
-    id: "melody",
-    name: "Melody the Metronome",
-    src: "/games/playroom/characterMelody.svg",
-    width: 145,
-    tileClassName: "hover:bg-[#EEE2FE] focus-visible:bg-[#EEE2FE] active:bg-[#EEE2FE]",
-  },
-  {
-    id: "allegro",
-    name: "Allegro the Whole Note",
-    src: "/games/playroom/characterAllegro.svg",
-    width: 200,
-    tileClassName: "hover:bg-[#DBFFDA] focus-visible:bg-[#DBFFDA] active:bg-[#DBFFDA]",
-  },
-];
+import { mazeCharacters, type MazeCharacter } from "../mazeCharacters";
 
 export default function MazeGameCharacterSelect({
   onSelect,
@@ -61,9 +30,9 @@ export default function MazeGameCharacterSelect({
       <ul
         role="list"
         aria-labelledby={headingId}
-        className="mt-[8%] grid w-full grid-cols-3 px-[3.5%]"
+        className="mt-[4.65rem] grid w-full grid-cols-3 px-[3.5%]"
       >
-        {characters.map((character) => (
+        {mazeCharacters.map((character) => (
           <li
             key={character.id}
             className="flex justify-center"

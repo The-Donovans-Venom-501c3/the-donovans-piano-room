@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { type MazeCharacter } from "../mazeCharacters";
 import MazeGameIntro from "./MazeGameIntro";
-import MazeGameCharacterSelect, { type MazeCharacter } from "./MazeGameCharacterSelect";
+import MazeGameCharacterSelect from "./MazeGameCharacterSelect";
+import MazeGameCharacterSelected from "./MazeGameCharacterSelected";
 
-type MazeGameScreen = "intro" | "character-select" | "character-selected" | "difficulty-select";
+type MazeGameScreen = "intro" | "character-select" | "character-selected" | "difficulty-select" | "difficulty-selected" | "game-start";
 
 export default function MazeGame() {
   const [screen, setScreen] = useState<MazeGameScreen>("intro");
@@ -32,6 +34,13 @@ export default function MazeGame() {
             setCharacter(chosen);
             setScreen("character-selected");
           }}
+        />
+      )}
+      {screen === "character-selected" && character && (
+        <MazeGameCharacterSelected
+          character={character}
+          onBack={() => setScreen("character-select")}
+          onNext={() => setScreen("difficulty-select")}
         />
       )}
     </div>
