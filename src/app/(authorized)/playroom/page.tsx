@@ -16,6 +16,7 @@ export default function PlayroomPage() {
     <AuthorizedWrapper2
       pageTitle={authorizedWrapperTitles.Playroom}
       openedLink={nav4leftLinks.playroom}
+      requiresMembership
       background={
         <div className="pointer-events-none absolute left-1/2 top-0 h-full w-[69%] -translate-x-1/2 opacity-95">
           <Image src="/games/HomePageLight.svg" alt="" fill className="object-fill" />
