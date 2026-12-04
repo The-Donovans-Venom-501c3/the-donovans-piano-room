@@ -53,7 +53,7 @@ export default function GameCard({
           alt=""
           width={32}
           height={32}
-          className="hidden group-hover:block group-focus-visible:block"
+          className="invisible group-hover:visible group-focus-visible:visible"
         />
       </div>
     </button>
