@@ -5,7 +5,7 @@ import Image from "next/image";
 import AuthorizedWrapper2 from "@/components/ContentWrappers/authorized-1/AuthorizedWrapper2";
 import { authorizedWrapperTitles } from "@/utils/general";
 import { nav4leftLinks } from "@/utils/stores";
-import GamesTabSwitcher, { type GamesTab } from "@/components/GamesTabSwitcher/GamesTabSwitcher";
+import GamesTabSwitcher, { type GamesTab } from "@/components/games/GamesTabSwitcher/GamesTabSwitcher";
 import PlayroomDashboard from "./components/PlayroomDashboard/PlayroomDashboard";
 import PlayroomReport from "./components/PlayroomReport/PlayroomReport";
 

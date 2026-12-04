@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useSetAtom, useAtom } from "jotai";
-import GameCard from "@/components/GameCard/GameCard";
+import GameCard from "@/components/games/GameCard";
 import Report from "../Report/Report";
 import {
   appStateAtom,
@@ -43,8 +43,8 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import ScaleOptions from "../../components/QuizSection/Options/ScaleOptions/ScaleOptions";
-import GamesTabSwitcher, { type GamesTab } from "@/components/GamesTabSwitcher/GamesTabSwitcher";
-import GameBreakIntro from "@/components/GameBreakIntro/GameBreakIntro";
+import GamesTabSwitcher, { type GamesTab } from "@/components/games/GamesTabSwitcher/GamesTabSwitcher";
+import GameBreakIntro from "@/components/games/GameBreakIntro";
 
 import "./Home.scss";
 

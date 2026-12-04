@@ -1,8 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import GameBreakIntro from "@/components/GameBreakIntro/GameBreakIntro";
-import GameCard from "@/components/GameCard/GameCard";
+import GameBreakIntro from "@/components/games/GameBreakIntro";
+import GameCard from "@/components/games/GameCard";
 
 export default function PlayroomDashboard() {
   const promptId = useId();
