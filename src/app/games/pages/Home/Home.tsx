@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useSetAtom, useAtom } from "jotai";
 import GameCard from "@/components/games/GameCard";
-import LevelCard, { type DifficultyLevel } from "@/components/games/LevelCard/LevelCard";
+import LevelCard, { type DifficultyLevel } from "@/components/games/LevelCard";
 import Report from "../Report/Report";
 import {
   appStateAtom,
