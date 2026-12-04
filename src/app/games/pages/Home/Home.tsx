@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useSetAtom, useAtom } from "jotai";
 import GameCard from "@/components/games/GameCard";
+import LevelCard, { type DifficultyLevel } from "@/components/games/LevelCard/LevelCard";
 import Report from "../Report/Report";
 import {
   appStateAtom,
@@ -22,7 +23,7 @@ import {
 } from "@/utils/stores";
 
 // Imports from types and utils using correct relative paths
-import type { GameType, HighScore, Level, Question, LevelKey } from "../../types";
+import type { GameType, Level, Question, LevelKey } from "../../types";
 import { getQuestions } from "../../utils/questions";
 import { useBackgroundMusic } from "../../utils/useBackgroundMusic";
 
@@ -57,11 +58,6 @@ const LedgerLine = "/games/Ledgerline.png";
 const KeySignature = "/games/Key Signature.png";
 const IntervalIdentification = "/games/Interval identification.png";
 const ChordIdentification = "/games/ChordIdentification.png";
-
-// Level Status Icons
-const playedLevelIcon = "/games/Played Level.svg";
-const goldPadlockIcon = "/games/Gold Padlock.svg";
-const greyPadlockIcon = "/games/Grey padlock.svg";
 
 // Background & Character Assets
 const yellowMascot = "/games/Character_Loading.svg";
@@ -118,8 +114,6 @@ type GameFlowStage =
   | "game_finished"
   | "reviewing";
 
-type DifficultyLevel = "easy" | "medium" | "hard";
-
 // The level a finished game unlocks next; Hard is the last one
 const NEXT_LEVEL: Record<DifficultyLevel, DifficultyLevel | null> = {
   easy: "medium",
@@ -148,44 +142,6 @@ const FULL_NOTE_ROWS: string[][] = [
   ["C#", "D#", "E#", "F#", "G#", "A#", "B#"],
   ["Cb", "Db", "Eb", "Fb", "Gb", "Ab", "Bb"],
 ];
-
-type LevelCardProps = {
-  level: DifficultyLevel;
-  record?: HighScore;
-  unlocked: boolean;
-  completed: boolean;
-  lockedHint?: string;
-  onSelect: (level: DifficultyLevel) => void;
-};
-
-function LevelCard({ level, record, unlocked, completed, lockedHint, onSelect }: LevelCardProps) {
-  const title = level.charAt(0).toUpperCase() + level.slice(1);
-  const icon = completed
-    ? { src: playedLevelIcon, alt: "Completed" }
-    : unlocked
-      ? { src: goldPadlockIcon, alt: "Unlocked" }
-      : { src: greyPadlockIcon, alt: "Locked" };
-
-  return (
-    <div
-      className={`difficulty-card ${level} ${unlocked ? "" : "locked"} ${completed ? "completed" : ""}`}
-      onClick={unlocked ? () => onSelect(level) : undefined}
-      aria-disabled={!unlocked}
-      title={unlocked ? undefined : lockedHint}
-    >
-      <div className="card-left">
-        <b className="level-title">{title}</b>
-        {record && (
-          <p className="high-score-tag">
-            <span className="high-score-label">Your Highest Score:</span>
-            <b className="high-score">{record.score}</b>
-          </p>
-        )}
-      </div>
-      <img className="card-status-icon" src={icon.src} alt={icon.alt} />
-    </div>
-  );
-}
 
 export default function Home() {
   const setAppState = useSetAtom(appStateAtom);
