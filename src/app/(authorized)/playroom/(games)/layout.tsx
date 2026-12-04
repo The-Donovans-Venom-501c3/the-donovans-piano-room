@@ -7,7 +7,7 @@ export default function PlayroomGamesLayout({ children }: { children: ReactNode 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#F5E8FF]">
       <Navbar4Left openedLink={nav4leftLinks.playroom} />
-      <main className="relative min-w-0 flex-1 overflow-hidden">
+      <main className="relative w-full min-w-0 overflow-hidden">
         <MembershipContentGate>{children}</MembershipContentGate>
       </main>
     </div>
