@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-export default function MazeGameStart({
+export default function MazeGameIntro({
   onPlay,
 }: {
   onPlay: () => void;
