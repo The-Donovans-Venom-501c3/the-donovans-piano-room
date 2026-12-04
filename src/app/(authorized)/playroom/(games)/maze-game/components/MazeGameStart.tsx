@@ -32,14 +32,14 @@ export default function MazeGameStart() {
       </div>
 
       <Image
-        src="/games/playroom/allegroEyesShut.svg"
+        src="/games/playroom/mazeGameIntroAllegro.svg"
         alt=""
         width={216}
         height={165}
         className="pointer-events-none absolute bottom-[15%] left-0 h-auto w-[27%]"
       />
       <Image
-        src="/games/playroom/crescendoEyesShut.svg"
+        src="/games/playroom/mazeGameIntroCrescendo.svg"
         alt=""
         width={278}
         height={160}
