@@ -24,7 +24,7 @@ export default function MazeGameStart() {
         />
         <button
           type="button"
-          aria-label="Play"
+          aria-label="Play Maze Game"
           className="absolute left-1/2 top-[79.3%] aspect-square w-[23.5%] -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors hover:bg-white/20 active:-translate-x-1/2 active:-translate-y-1/2 active:bg-white/20 active:shadow-none focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#6F219E] motion-reduce:transition-none"
         >
           {/* TODO: start the maze */}
