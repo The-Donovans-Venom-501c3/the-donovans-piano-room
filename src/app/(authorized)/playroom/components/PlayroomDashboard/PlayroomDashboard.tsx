@@ -1,11 +1,13 @@
 "use client";
 
 import { useId } from "react";
+import { useRouter } from "next/navigation";
 import GameBreakIntro from "@/components/games/GameBreakIntro";
 import GameCard from "@/components/games/GameCard";
 
 export default function PlayroomDashboard() {
   const promptId = useId();
+  const router = useRouter();
 
   return (
     <div className="flex w-full items-start gap-[48px]">
@@ -31,6 +33,7 @@ export default function PlayroomDashboard() {
             icon="/games/playroom/MazeGame.svg"
             title="Maze Game"
             tips="Find your way through a fun maze"
+            onClick={() => router.push("/playroom/maze-game")}
           />
         </li>
         <li>
