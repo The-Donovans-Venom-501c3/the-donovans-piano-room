@@ -1,7 +1,8 @@
 "use client";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useSetAtom, useAtom } from "jotai";
-import { Button } from "./button";
+import GameCard from "@/components/games/GameCard";
+import LevelCard, { type DifficultyLevel } from "@/components/games/LevelCard";
 import Report from "../Report/Report";
 import {
   appStateAtom,
@@ -22,7 +23,7 @@ import {
 } from "@/utils/stores";
 
 // Imports from types and utils using correct relative paths
-import type { GameType, HighScore, Level, Question, LevelKey } from "../../types";
+import type { GameType, Level, Question, LevelKey } from "../../types";
 import { getQuestions } from "../../utils/questions";
 import { useBackgroundMusic } from "../../utils/useBackgroundMusic";
 
@@ -43,6 +44,8 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import ScaleOptions from "../../components/QuizSection/Options/ScaleOptions/ScaleOptions";
+import GamesTabSwitcher, { type GamesTab } from "@/components/games/GamesTabSwitcher/GamesTabSwitcher";
+import GameBreakIntro from "@/components/games/GameBreakIntro";
 
 import "./Home.scss";
 
@@ -56,14 +59,8 @@ const KeySignature = "/games/Key Signature.png";
 const IntervalIdentification = "/games/Interval identification.png";
 const ChordIdentification = "/games/ChordIdentification.png";
 
-// Level Status Icons
-const playedLevelIcon = "/games/Played Level.svg";
-const goldPadlockIcon = "/games/Gold Padlock.svg";
-const greyPadlockIcon = "/games/Grey padlock.svg";
-
 // Background & Character Assets
 const yellowMascot = "/games/Character_Loading.svg";
-const yellowGuy = "/games/yellowGuy.svg";
 const mascotShadow = "/games/Character_Ellipse.svg";
 const purpleSpotlightBeam = "/games/HomePageLight.svg";
 const musicStand = "/games/Music_stand.svg";
@@ -117,8 +114,6 @@ type GameFlowStage =
   | "game_finished"
   | "reviewing";
 
-type DifficultyLevel = "easy" | "medium" | "hard";
-
 // The level a finished game unlocks next; Hard is the last one
 const NEXT_LEVEL: Record<DifficultyLevel, DifficultyLevel | null> = {
   easy: "medium",
@@ -148,44 +143,6 @@ const FULL_NOTE_ROWS: string[][] = [
   ["Cb", "Db", "Eb", "Fb", "Gb", "Ab", "Bb"],
 ];
 
-type LevelCardProps = {
-  level: DifficultyLevel;
-  record?: HighScore;
-  unlocked: boolean;
-  completed: boolean;
-  lockedHint?: string;
-  onSelect: (level: DifficultyLevel) => void;
-};
-
-function LevelCard({ level, record, unlocked, completed, lockedHint, onSelect }: LevelCardProps) {
-  const title = level.charAt(0).toUpperCase() + level.slice(1);
-  const icon = completed
-    ? { src: playedLevelIcon, alt: "Completed" }
-    : unlocked
-      ? { src: goldPadlockIcon, alt: "Unlocked" }
-      : { src: greyPadlockIcon, alt: "Locked" };
-
-  return (
-    <div
-      className={`difficulty-card ${level} ${unlocked ? "" : "locked"} ${completed ? "completed" : ""}`}
-      onClick={unlocked ? () => onSelect(level) : undefined}
-      aria-disabled={!unlocked}
-      title={unlocked ? undefined : lockedHint}
-    >
-      <div className="card-left">
-        <b className="level-title">{title}</b>
-        {record && (
-          <p className="high-score-tag">
-            <span className="high-score-label">Your Highest Score:</span>
-            <b className="high-score">{record.score}</b>
-          </p>
-        )}
-      </div>
-      <img className="card-status-icon" src={icon.src} alt={icon.alt} />
-    </div>
-  );
-}
-
 export default function Home() {
   const setAppState = useSetAtom(appStateAtom);
   const setGameState = useSetAtom(gameStateAtom);
@@ -195,7 +152,7 @@ export default function Home() {
   const [selectedGameKey, setSelectedGameKey] = useState<GameType>("note");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [selectedLevel, setSelectedLevel] = useState<DifficultyLevel | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "report">("dashboard");
+  const [activeTab, setActiveTab] = useState<GamesTab>("dashboard");
   const setLoadingState = useSetAtom(loadingStateAtom);
   const setQuizState = useSetAtom(quizStateAtom);
   const [score, setScore] = useAtom(scoreAtom);
@@ -672,120 +629,70 @@ export default function Home() {
           <div className="dashboard-header">
             <h1 className="page-title">Games</h1>
           </div>
-          <div className={`tab-switcher-pill ${
-            activeTab === "dashboard" ? "dashboard-active" : "report-active"
-          }`}>
-            <button
-              className={`tab ${activeTab === "dashboard" ? "active" : ""}`}
-              onClick={() => setActiveTab("dashboard")}
-            >
-              Games dashboard
-            </button>
-            <button
-              className={`tab ${activeTab === "report" ? "active" : ""}`}
-              onClick={() => setActiveTab("report")}
-            >
-              Games&apos; report
-            </button>
-          </div>
+          <GamesTabSwitcher activeTab={activeTab} onChange={setActiveTab} />
           {activeTab === "report" && (
             <Report onSelectGame={handleSelectGame} />
           )}
           {activeTab === "dashboard" && (
           <div className="whole-page-layout">
-            <div className="hero-section">
-              <div className="mascot-wrapper">
-                <img src={yellowGuy} alt="Yellow Headphone Mascot" className="mascot-img" />
-              </div>
-              <h2 className="main-heading font-montserrat">
-                Let&apos;s take a<br />game break!
-              </h2>
-              <p className="sub-description">
-                Test your skills with engaging games that challenge your memory and rhythm recognition while having some musical fun.
-              </p>
-              <p className="action-prompt">Choose a game you want to play!</p>
-            </div>
+            <GameBreakIntro
+              description="Test your skills with engaging games that challenge your memory and rhythm recognition while having some musical fun."
+              prompt="Choose a game you want to play!"
+            />
             <div className="right-content-section">
               <div className="buttonContainer">
-                <Button
+                <GameCard
                   icon={NoteIdentification}
-                  hoverIcon={NoteIdentification}
                   title="Note identification"
                   tips="Identify the note on the staff"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("note", "Note Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={ChordIdentification}
-                  hoverIcon={ChordIdentification}
                   title="Chord identification"
                   tips="Identify the chord on the staff"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("chord", "Chord Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={KeySignature}
-                  hoverIcon={KeySignature}
                   title="Key Signature identification"
                   tips="Identify key signatures"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("key", "Key Signature Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={MajorMinor}
-                  hoverIcon={MajorMinor}
                   title="Major-minor identification"
                   tips="Identify major/minor chords"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("major-minor", "Major-minor Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={LedgerLine}
-                  hoverIcon={LedgerLine}
                   title="Ledger line addition"
                   tips="Identify notes on ledger lines"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("ledger", "Ledger Line Addition Game")}
                 />
-                <Button
+                <GameCard
                   icon={VirtualInstrument}
-                  hoverIcon={VirtualInstrument}
                   title="Music x Math"
                   tips="Count beats, notes, and rests"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("math", "Music x Math Game")}
                 />
-                <Button
+                <GameCard
                   icon={ScaleIdentification}
-                  hoverIcon={ScaleIdentification}
                   title="Scale identification"
                   tips="Identify musical scales"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("scale", "Scale Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={IntervalIdentification}
-                  hoverIcon={IntervalIdentification}
                   title="Interval identification"
                   tips="Identify pitch intervals"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("interval", "Interval Identification Game")}
                 />
-                <Button
+                <GameCard
                   icon={VirtualInstrument}
-                  hoverIcon={VirtualInstrument}
                   title="Music is Reading"
                   tips="Find the missing letters"
-                  hoverColor="#ffffff"
-                  hoverBorderColor="#ffffff"
                   onClick={() => handleSelectGame("reading", "Music is Reading Game")}
                 />
               </div>
