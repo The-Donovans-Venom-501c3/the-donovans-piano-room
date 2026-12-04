@@ -3,9 +3,11 @@ import Image from "next/image";
 export default function GameBreakIntro({
   description,
   prompt,
+  promptId,
 }: {
   description: string;
   prompt: string;
+  promptId?: string;
 }) {
   return (
     <div className="flex w-[340px] shrink-0 flex-col items-start">
@@ -24,7 +26,10 @@ export default function GameBreakIntro({
       <p className="mb-[20px] font-roboto text-[1.6rem] leading-[1.5] text-[#3F3B3C]">
         {description}
       </p>
-      <p className="font-roboto text-[1.6rem] font-bold leading-[1.5] text-[#3F3B3C]">
+      <p
+        id={promptId}
+        className="font-roboto text-[1.6rem] font-bold leading-[1.5] text-[#3F3B3C]"
+      >
         {prompt}
       </p>
     </div>
