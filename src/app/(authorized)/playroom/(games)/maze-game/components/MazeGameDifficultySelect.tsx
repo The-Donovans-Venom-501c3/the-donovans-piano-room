@@ -35,7 +35,7 @@ export default function MazeGameDifficultySelect({
 
       <div className="mt-[5.6rem] flex w-full items-end gap-[3.7rem]">
         <div className="flex flex-1 flex-col items-start">
-          <div className="relative w-full rounded-[16px] bg-[#F8DCB0] px-[2.4rem] py-[2rem] text-[1.4rem] text-[#1C1A1A]">
+          <div className="relative w-full rounded-[16px] bg-[#F8DCB0] px-[2.4rem] py-[2rem] text-[1.4rem] text-[#1C1A1A] font-noto-sans">
             <p>
               Hey Superstars! Get ready for musical fun. Identify the note on the staff and move to
               the next level, with less than three mistakes. Learn note basics and become a pro!

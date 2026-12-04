@@ -44,7 +44,7 @@ export default function MazeGameCharacterSelected({
           <div className="-mt-[1.5vh] h-[3vh] w-[30vh] rounded-[50%] bg-[#DDDADA]" />
         </div>
 
-        <p className={`relative max-w-[26vh] rounded-[16px] bg-[#F8DCB0] px-[1.6rem] py-[1.2rem] text-[1.4rem] text-[#1C1A1A] ${info.bubbleClassName}`}>
+        <p className={`relative max-w-[26vh] rounded-[16px] bg-[#F8DCB0] px-[1.6rem] py-[1.2rem] text-[1.4rem] text-[#1C1A1A] font-noto-sans ${info.bubbleClassName}`}>
           {info.catchphrase}
           <span
             aria-hidden="true"
