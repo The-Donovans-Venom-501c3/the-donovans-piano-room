@@ -6,7 +6,7 @@ import AuthorizedWrapper2 from "@/components/ContentWrappers/authorized-1/Author
 import { authorizedWrapperTitles } from "@/utils/general";
 import { nav4leftLinks } from "@/utils/stores";
 import GamesTabSwitcher, { type GamesTab } from "@/components/games/GamesTabSwitcher/GamesTabSwitcher";
-import PlayroomDashboard from "./components/PlayroomDashboard/PlayroomDashboard";
+import PlayroomDashboard from "./components/PlayroomDashboard";
 import PlayroomReport from "./components/PlayroomReport/PlayroomReport";
 
 export default function PlayroomPage() {
