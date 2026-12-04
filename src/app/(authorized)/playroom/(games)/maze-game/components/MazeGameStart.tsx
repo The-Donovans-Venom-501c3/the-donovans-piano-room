@@ -36,14 +36,14 @@ export default function MazeGameStart() {
         alt=""
         width={216}
         height={165}
-        className="absolute bottom-[15%] left-0 h-auto w-[27%]"
+        className="pointer-events-none absolute bottom-[15%] left-0 h-auto w-[27%]"
       />
       <Image
         src="/games/playroom/crescendoEyesShut.svg"
         alt=""
-        width={144}
-        height={138}
-        className="absolute bottom-[16%] left-[64%] h-auto w-[16%]"
+        width={278}
+        height={160}
+        className="pointer-events-none absolute bottom-[13.5%] left-[54%] h-auto w-[37.7%]"
       />
     </div>
   );
