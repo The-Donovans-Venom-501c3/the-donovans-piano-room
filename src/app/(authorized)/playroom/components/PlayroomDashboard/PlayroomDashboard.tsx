@@ -21,21 +21,21 @@ export default function PlayroomDashboard() {
       >
         <li>
           <GameCard
-            icon="/games/CleanAndFind.svg"
+            icon="/games/playroom/CleanAndFind.svg"
             title="Clean and Find"
             tips="Identify the note and clean the street"
           />
         </li>
         <li>
           <GameCard
-            icon="/games/MazeGame.svg"
+            icon="/games/playroom/MazeGame.svg"
             title="Maze Game"
             tips="Find your way through a fun maze"
           />
         </li>
         <li>
           <GameCard
-            icon="/games/RhythmGame.svg"
+            icon="/games/playroom/RhythmGame.svg"
             title="Rhythm Game"
             tips="Match the rhythm in the ocean"
           />
