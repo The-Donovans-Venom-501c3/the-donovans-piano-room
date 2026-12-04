@@ -8,6 +8,11 @@ export const mazeCharacters: {
   tileClassName: string;
   bubbleClassName: string;
   catchphrase: string;
+  // The character artwork with the closed eyes
+  vibingSrc: string;
+  vibingWidth: number;
+  vibingHeight: number;
+  vibingClassName: string;
 }[] = [
   {
     id: "crescendo",
@@ -17,6 +22,10 @@ export const mazeCharacters: {
     tileClassName: "hover:bg-[#CDF2FF] focus-visible:bg-[#CDF2FF] active:bg-[#CDF2FF]",
     bubbleClassName: "-ml-[1vh]",
     catchphrase: "Come on and follow me! We got this!",
+    vibingSrc: "/games/playroom/characterCrescendoVibing.svg",
+    vibingWidth: 139,
+    vibingHeight: 146,
+    vibingClassName: "w-[25vh]",
   },
   {
     id: "melody",
@@ -26,6 +35,10 @@ export const mazeCharacters: {
     tileClassName: "hover:bg-[#EEE2FE] focus-visible:bg-[#EEE2FE] active:bg-[#EEE2FE]",
     bubbleClassName: "-ml-[6vh]",
     catchphrase: "Nice and steady, we’ll get there together!",
+    vibingSrc: "/games/playroom/characterMelodyVibing.svg",
+    vibingWidth: 139,
+    vibingHeight: 157,
+    vibingClassName: "w-[25vh]",
   },
   {
     id: "allegro",
@@ -35,5 +48,9 @@ export const mazeCharacters: {
     tileClassName: "hover:bg-[#DBFFDA] focus-visible:bg-[#DBFFDA] active:bg-[#DBFFDA]",
     bubbleClassName: "-ml-[4vh]",
     catchphrase: "Let’s go! I’m gonna help you all the way!",
+    vibingSrc: "/games/playroom/characterAllegroVibing.svg",
+    vibingWidth: 164,
+    vibingHeight: 128,
+    vibingClassName: "w-[29.5vh]",
   },
 ];
