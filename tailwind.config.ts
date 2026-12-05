@@ -57,6 +57,7 @@ const config: Config = {
         mountains: ['var(--font-mountains-of-christmas)', 'cursive'],
         'be-vietnam-pro': ['"Be Vietnam Pro"', 'sans-serif'],
         'noto-sans': ['"Noto Sans"', 'sans-serif'],
+        fredoka: ['Fredoka', 'sans-serif'],
       },
       boxShadow: {
         'custom': '2px 2px 4px 0px #AC7A2280', // Custom box shadow

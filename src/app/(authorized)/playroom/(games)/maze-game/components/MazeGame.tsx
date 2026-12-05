@@ -8,8 +8,15 @@ import MazeGameIntro from "./MazeGameIntro";
 import MazeGameCharacterSelect from "./MazeGameCharacterSelect";
 import MazeGameCharacterSelected from "./MazeGameCharacterSelected";
 import MazeGameDifficultySelect from "./MazeGameDifficultySelect";
+import MazeGameDifficultySelected from "./MazeGameDifficultySelected";
 
-type MazeGameScreen = "intro" | "character-select" | "character-selected" | "difficulty-select" | "difficulty-selected" | "game-start";
+type MazeGameScreen =
+  | "intro"
+  | "character-select"
+  | "character-selected"
+  | "difficulty-select"
+  | "difficulty-selected"
+  | "game-start";
 
 export default function MazeGame() {
   const [screen, setScreen] = useState<MazeGameScreen>("intro");
@@ -27,6 +34,16 @@ export default function MazeGame() {
         priority
         className="object-cover object-bottom"
       />
+      {(screen === "difficulty-selected" || screen === "game-start") && (
+        <Image
+          src="/games/playroom/mazeBg.svg"
+          alt=""
+          width={658}
+          height={482}
+          priority
+          className="absolute left-[2.3%] top-[3.1%] h-auto w-[84.2%]"
+        />
+      )}
 
       {screen === "intro" && (
         <MazeGameIntro onPlay={() => setScreen("character-select")} />
@@ -53,6 +70,13 @@ export default function MazeGame() {
             setLevel(chosenLevel);
             setScreen("difficulty-selected");
           }}
+        />
+      )}
+      {screen === "difficulty-selected" && character && level && (
+        <MazeGameDifficultySelected
+          character={character}
+          level={level}
+          onGotIt={() => setScreen("game-start")}
         />
       )}
     </div>
