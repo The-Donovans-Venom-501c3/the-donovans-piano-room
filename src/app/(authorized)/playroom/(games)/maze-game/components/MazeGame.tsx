@@ -28,7 +28,7 @@ export default function MazeGame() {
       <h1 className="sr-only">Maze Game</h1>
 
       <Image
-        src="/games/playroom/mazeGameBg.svg"
+        src="/games/playroom/maze-game/Bg.svg"
         alt=""
         fill
         priority
@@ -36,7 +36,7 @@ export default function MazeGame() {
       />
       {(screen === "difficulty-selected" || screen === "game-start") && (
         <Image
-          src="/games/playroom/mazeBg.svg"
+          src="/games/playroom/maze-game/MazeBg.svg"
           alt=""
           width={658}
           height={482}

@@ -23,14 +23,14 @@ export default function PlayroomDashboard() {
       >
         {/* <li>
           <GameCard
-            icon="/games/playroom/cleanAndFind.svg"
+            icon="/games/playroom/CleanAndFind.svg"
             title="Clean and Find"
             tips="Identify the note and clean the street"
           />
         </li> */}
         <li>
           <GameCard
-            icon="/games/playroom/mazeGame.svg"
+            icon="/games/playroom/MazeGame.svg"
             title="Maze Game"
             tips="Find your way through a fun maze"
             onClick={() => router.push("/playroom/maze-game")}
@@ -38,7 +38,7 @@ export default function PlayroomDashboard() {
         </li>
         <li>
           <GameCard
-            icon="/games/playroom/rhythmGame.svg"
+            icon="/games/playroom/RhythmGame.svg"
             title="Rhythm Game"
             tips="Match the rhythm in the ocean"
           />

@@ -9,7 +9,7 @@ export default function MazeGameIntro({
     <>
       <div className="absolute left-1/2 top-[18%] w-[57%] -translate-x-1/2">
         <Image
-          src="/games/playroom/mazeGameIntro.svg"
+          src="/games/playroom/maze-game/Intro.svg"
           alt=""
           width={453}
           height={311}
@@ -25,14 +25,14 @@ export default function MazeGameIntro({
       </div>
 
       <Image
-        src="/games/playroom/mazeGameIntroAllegro.svg"
+        src="/games/playroom/maze-game/IntroAllegro.svg"
         alt=""
         width={216}
         height={165}
         className="pointer-events-none absolute bottom-[15%] left-0 h-auto w-[27%]"
       />
       <Image
-        src="/games/playroom/mazeGameIntroCrescendo.svg"
+        src="/games/playroom/maze-game/IntroCrescendo.svg"
         alt=""
         width={278}
         height={160}
