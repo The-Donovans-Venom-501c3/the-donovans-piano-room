@@ -29,6 +29,16 @@ const nextConfig = {
 
     return [
       {
+        // Legacy link used a literal space in the path. Serve the clean
+        // /account/time-spent page for old bookmarks without changing the URL.
+        source: '/account/Time Spent',
+        destination: '/account/time-spent',
+      },
+      {
+        source: '/account/Time%20Spent',
+        destination: '/account/time-spent',
+      },
+      {
         source: '/api/:path*',
         destination: `${destinationUrl}/api/:path*`,
       },
