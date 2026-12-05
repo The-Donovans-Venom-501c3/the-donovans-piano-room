@@ -4,6 +4,7 @@ import { useSetAtom, useAtom } from "jotai";
 import GameCard from "@/components/games/GameCard";
 import LevelCard, { type DifficultyLevel } from "@/components/games/LevelCard";
 import Report from "../Report/Report";
+import { useGameTimer } from "@/utils/useGameTimer";
 import {
   appStateAtom,
   gameStateAtom,
@@ -181,7 +182,6 @@ export default function Home() {
   const feedbackActionRef = useRef<(() => void) | null>(null);
   const feedbackEndsAtRef = useRef<number>(0);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
-  const [timerSeconds, setTimerSeconds] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
 
   // Modal Control States
@@ -253,11 +253,7 @@ export default function Home() {
   useBackgroundMusic(flowStage === "active_game", isGameRunning, volume);
 
   // Game Active Timer
-  useEffect(() => {
-    if (!isGameRunning) return;
-    const interval = setInterval(() => setTimerSeconds((prev) => prev + 1), 1000);
-    return () => clearInterval(interval);
-  }, [isGameRunning]);
+  const [timerSeconds, setTimerSeconds] = useGameTimer(isGameRunning);
 
   // true once this game's results are saved, so Review → back to results doesn't save them again
   const resultsSavedRef = useRef<boolean>(false);
