@@ -20,6 +20,7 @@ export default function LoginForm() {
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [rememberMe, setRememberMe] = useState(false);
     const [disabled, setDisabled] = useState(false);
     const [inputError, setInputError] = useState<string | null>(null);
     const [bannerError, setBannerError] = useState<string | null>(null);
@@ -114,7 +115,7 @@ export default function LoginForm() {
                 }
             }
 
-            const { data, ok, status } = await login(email, password);
+            const { data, ok, status } = await login(email, password, rememberMe);
 
             if (ok) {
                 const userFetched = await fetchUserData();
@@ -217,6 +218,8 @@ export default function LoginForm() {
                             <input
                                 type="checkbox"
                                 id="check"
+                                checked={rememberMe}
+                                onChange={(e) => setRememberMe(e.target.checked)}
                                 className="before:content[''] peer relative h-6 w-6 4xl:h-8 4xl:w-8 cursor-pointer appearance-none rounded-md border before:border-[#391f0f] checked:border-primary-yellow transition-all before:absolute before:top-2/4 before:left-2/4 before:block before:h-12 before:w-12 before:-translate-y-2/4 before:-translate-x-2/4 before:rounded-full before:opacity-0 before:transition-opacity checked:bg-primary-yellow bg-[#fef8ee] hover:before:opacity-10"
                             />
                             <span className="absolute text-primary-purple transition-opacity opacity-0 pointer-events-none top-2/4 left-2/4 -translate-y-2/4 -translate-x-2/4 peer-checked:opacity-100">

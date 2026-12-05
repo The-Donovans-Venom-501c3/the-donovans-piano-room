@@ -1,4 +1,5 @@
 import { UserUpdateData } from "@/interfaces/profileInterface";
+import { refreshSession } from "./api";
 
 interface ApiResponse<T = any> {
     data: T | null;
@@ -16,9 +17,11 @@ const fetchWithAuth = async (url: string, options: RequestInit = {}): Promise<Re
         credentials: "include" // Always pass session cookies
     });
 
-    // If access token expired (401), attempt to refresh and retry once
+    // If access token expired (401), attempt to refresh and retry once. The
+    // shared refresh helper de-duplicates concurrent refreshes so we never
+    // rotate the refresh token twice for the same expired access token.
     if (response.status === 401) {
-        const refreshRes = await refreshToken();
+        const refreshRes = await refreshSession();
         if (refreshRes.ok) {
             response = await fetch(url, {
                 ...options,
@@ -108,13 +111,17 @@ export const completeSignup = async (
     }
 };
 
-export const login = async (email: string, password: string): Promise<ApiResponse> => {
+export const login = async (
+    email: string,
+    password: string,
+    rememberMe = false
+): Promise<ApiResponse> => {
     try {
         const response = await fetch("/api/auth/login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
-            body: JSON.stringify({ email, password })
+            body: JSON.stringify({ email, password, rememberMe })
         });
         const data = await response.json().catch(() => null);
         return { data, ok: response.ok, status: response.status };
@@ -177,17 +184,11 @@ export const resetPassword = async (
 };
 
 export const refreshToken = async (): Promise<ApiResponse> => {
-    try {
-        const response = await fetch("/api/auth/refresh", {
-            method: "POST",
-            credentials: "include"
-        });
-        const data = await response.json().catch(() => null);
-        return { data, ok: response.ok, status: response.status };
-    } catch (error: any) {
-        console.error("Token Refresh Failed:", error);
-        return { data: null, ok: false, status: 500, error: error.message };
+    const result = await refreshSession();
+    if (result.error) {
+        console.error("Token Refresh Failed:", result.error);
     }
+    return { ...result, status: result.status || 500 };
 };
 
 // ---------------------------------------------------------------------------
