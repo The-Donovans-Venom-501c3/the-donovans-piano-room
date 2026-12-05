@@ -21,13 +21,13 @@ export default function PlayroomDashboard() {
         aria-labelledby={promptId}
         className="grid max-w-[1050px] flex-1 grid-cols-2 gap-x-[32px] gap-y-[21px]"
       >
-        <li>
+        {/* <li>
           <GameCard
             icon="/games/playroom/cleanAndFind.svg"
             title="Clean and Find"
             tips="Identify the note and clean the street"
           />
-        </li>
+        </li> */}
         <li>
           <GameCard
             icon="/games/playroom/mazeGame.svg"
