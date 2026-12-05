@@ -23,7 +23,7 @@ export default function MazeGameDifficultySelect({
   if (!info) return null;
 
   return (
-    <div className="absolute inset-x-[6%] inset-y-[13.5%] flex flex-col items-center justify-center rounded-[16px] bg-white px-[4%]">
+    <div className="absolute inset-x-[6%] inset-y-[13.5%] flex flex-col items-center justify-center rounded-[16px] bg-white px-[4%] [&>*]:animate-fade-in motion-reduce:[&>*]:animate-none">
       <h2
         id={headingId}
         ref={headingRef}

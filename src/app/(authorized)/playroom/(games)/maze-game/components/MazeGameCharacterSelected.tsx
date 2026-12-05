@@ -23,7 +23,7 @@ export default function MazeGameCharacterSelected({
   if (!info) return null;
 
   return (
-    <div className="absolute inset-x-[6%] inset-y-[13.5%] flex flex-col items-center rounded-[16px] bg-white px-[8.2%] pb-[9.6vh] pt-[7vh]">
+    <div className="absolute inset-x-[6%] inset-y-[13.5%] flex flex-col items-center rounded-[16px] bg-white px-[8.2%] pb-[9.6vh] pt-[7vh] [&>*]:animate-fade-in motion-reduce:[&>*]:animate-none">
       <h2
         ref={headingRef}
         tabIndex={-1}
