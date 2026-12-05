@@ -4,7 +4,7 @@ import { useSetAtom, useAtom } from "jotai";
 import GameCard from "@/components/games/GameCard";
 import LevelCard, { type DifficultyLevel } from "@/components/games/LevelCard";
 import Report from "../Report/Report";
-import { useGameTimer } from "@/utils/useGameTimer";
+import { formatTime, useGameTimer } from "@/utils/useGameTimer";
 import {
   appStateAtom,
   gameStateAtom,
@@ -604,12 +604,6 @@ export default function Home() {
     setIsColorActive(false);
     setIsLinksActive(false);
     setIsSpeechActive(false);
-  };
-
-  const formatTime = (totalSeconds: number): string => {
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
   const formatNoteLabel = (note: string): string => {
