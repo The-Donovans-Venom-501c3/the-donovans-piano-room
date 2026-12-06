@@ -16,7 +16,7 @@ export default function WhyChooseUsContent() {
             preparing for college, and honing instrument skills, our program
             offers a well-rounded approach to musical growth.
           </p>
-          <div className="mt-6 flex gap-5 max-lg:justify-center">
+          {/* <div className="mt-6 flex gap-5 max-lg:justify-center">
             <Link
               className="rounded-l-full rounded-r-full bg-primary-purple px-8 py-4 text-xl font-bold text-white"
               href="#"
@@ -29,7 +29,7 @@ export default function WhyChooseUsContent() {
             >
               Sign Up for free (Place holder. No functionality)
             </Link>
-          </div>
+          </div> */}
         </div>
       </div>
       <div className="flex items-center justify-center xl:flex-1">

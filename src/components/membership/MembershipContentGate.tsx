@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import CircularProgress from "@mui/material/CircularProgress";
 import { getUserMembership } from "@/lib/api/membershipService";
 import { isMembershipRestricted } from "@/lib/membershipExpiration";
@@ -15,9 +15,15 @@ export default function MembershipContentGate({
 }) {
   const [checking, setChecking] = useState(required);
   const [restricted, setRestricted] = useState(false);
+  // True once a membership check has finished. Later checks then run in the
+  // background, so the page is not unmounted (and its state lost) each time.
+  const hasCheckedRef = useRef(false);
+  // Only the most recent check may update state.
+  const latestCheckRef = useRef(0);
 
   useEffect(() => {
     if (!required) {
+      hasCheckedRef.current = false;
       setChecking(false);
       setRestricted(false);
       return;
@@ -25,15 +31,22 @@ export default function MembershipContentGate({
 
     let active = true;
     const refreshMembership = async () => {
-      setChecking(true);
+      const checkId = ++latestCheckRef.current;
+      const isFirstCheck = !hasCheckedRef.current;
+      if (isFirstCheck) setChecking(true);
+
       try {
         const membership = await getUserMembership();
-        if (active) setRestricted(isMembershipRestricted(membership));
+        if (!active || checkId !== latestCheckRef.current) return;
+        setRestricted(isMembershipRestricted(membership));
+        hasCheckedRef.current = true;
       } catch {
-        // Fail closed on protected content if membership status cannot be checked.
-        if (active) setRestricted(true);
+        if (!active || checkId !== latestCheckRef.current) return;
+        // Fail closed if the first check fails. If a later check fails, keep
+        // the last known result, so a network blip does not hide the page.
+        if (isFirstCheck) setRestricted(true);
       } finally {
-        if (active) setChecking(false);
+        if (active && checkId === latestCheckRef.current) setChecking(false);
       }
     };
 
