@@ -92,6 +92,13 @@ export default function Navbar4Left({
       alt: "G",
     },
     {
+      href: "/playroom",
+      label: "PLAYROOM",
+      key: nav4leftLinks.playroom,
+      icon: "/navbar/NavBar4Left/Playroom.svg",
+      alt: "PR",
+    },
+    {
       href: "/music-tools",
       label: "MUSIC TOOLS",
       key: nav4leftLinks.musicTools,
@@ -222,7 +229,7 @@ export default function Navbar4Left({
           )}
 
           {/* Navigation Items */}
-         
+
           <div className="mt-[1vh] flex flex-col gap-[1vh]">
             {navItems.filter((item) => item.key !== nav4leftLinks.admin || isAdministrator).map((item) => {
               const isActive = openedLink === item.key;
