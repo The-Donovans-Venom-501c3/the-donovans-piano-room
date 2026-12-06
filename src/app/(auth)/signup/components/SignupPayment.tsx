@@ -7,12 +7,9 @@ import Button1 from "@/components/atoms/Button1";
 import PaymentMethodForm, {
   PaymentMethodFormData,
 } from "@/components/payment/PaymentMethodForm";
-import PayPalCardVaultDialog from "@/components/payment/PayPalCardVaultDialog";
-import type { SignupCardResult } from "@/lib/api/membershipService";
 import {
   membershipChoiceAtom,
   membershipTypes,
-  signupFormDataAtom,
   signupPaymentMethodAtom,
   signupStepAtom,
 } from "@/utils/stores";
@@ -21,15 +18,12 @@ const FREE_MEMBERSHIPS: string[] = [
   membershipTypes["scholarship"],
   membershipTypes["basic-access"],
 ];
-const SHOW_CARD_PAYMENT_OPTION = false;
 
 export default function SignupPayment() {
   const setSignupStep = useSetAtom(signupStepAtom);
   const membershipChoice = useAtomValue(membershipChoiceAtom);
-  const formData = useAtomValue(signupFormDataAtom);
   const setPaymentMethod = useSetAtom(signupPaymentMethodAtom);
   const [isSaving, setIsSaving] = useState(false);
-  const [showCardDialog, setShowCardDialog] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isFreeMembership = FREE_MEMBERSHIPS.includes(membershipChoice);
@@ -40,20 +34,6 @@ export default function SignupPayment() {
 
   const handleBackStep = () => {
     setSignupStep(3); // Navigates Jotai state directly back to Step 3 (Membership)
-  };
-
-  const handleCardSaved = (card: SignupCardResult) => {
-    setShowCardDialog(false);
-    setErrorMessage(null);
-    setPaymentMethod({
-      paymentMethodType: "card",
-      signupVaultTokenId: card.signupVaultTokenId,
-      brand: card.brand,
-      last4: card.last4,
-      expiryMonth: card.expiryMonth,
-      expiryYear: card.expiryYear,
-    });
-    setSignupStep(5);
   };
 
   const handlePaymentSubmit = async (data: PaymentMethodFormData) => {
@@ -107,57 +87,13 @@ export default function SignupPayment() {
               Add a payment method
             </h2>
 
-            {SHOW_CARD_PAYMENT_OPTION && (
-              <>
-                <section
-                  aria-labelledby="signup-add-card-heading"
-                  className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4"
-                >
-                  <div className="mb-3 flex items-center gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
-                      1
-                    </span>
-                    <div>
-                      <h3
-                        id="signup-add-card-heading"
-                        className="text-base font-bold text-[#391f0f]"
-                      >
-                        Credit or debit card
-                      </h3>
-                      <p className="mt-0.5 text-sm text-[#391f0f]/65">
-                        Enter card details securely in the card window.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMessage(null);
-                      setShowCardDialog(true);
-                    }}
-                    className="w-full rounded-full bg-primary-purple px-6 py-3 text-base font-bold text-white shadow-md transition-colors hover:bg-[#601D86] cursor-pointer"
-                  >
-                    Add credit or debit card
-                  </button>
-                </section>
-
-                <div className="my-5 flex items-center gap-3" aria-hidden="true">
-                  <div className="h-px flex-1 bg-[#E8D8C7]" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#391f0f]/50">
-                    Or
-                  </span>
-                  <div className="h-px flex-1 bg-[#E8D8C7]" />
-                </div>
-              </>
-            )}
-
             <section
               aria-labelledby="signup-add-paypal-heading"
               className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4"
             >
               <div className="mb-4 flex items-center gap-3">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
-                    {SHOW_CARD_PAYMENT_OPTION ? 2 : 1}
+                  1
                 </span>
                 <div>
                   <h3
@@ -180,13 +116,6 @@ export default function SignupPayment() {
           </div>
         )}
       </div>
-
-      <PayPalCardVaultDialog
-        open={SHOW_CARD_PAYMENT_OPTION && showCardDialog}
-        onClose={() => setShowCardDialog(false)}
-        onSignupSuccess={handleCardSaved}
-        signupEmail={formData?.email}
-      />
 
       {isFreeMembership && (
         <div className="pt-2 text-center">

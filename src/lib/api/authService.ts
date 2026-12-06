@@ -91,8 +91,7 @@ export const completeSignup = async (
     email: string,
     membershipId: string | number,
     paymentMethod?: {
-        paymentMethodType: "card" | "paypal";
-        signupVaultTokenId?: string;
+        paymentMethodType: "paypal";
         paypalEmail?: string;
     }
 ): Promise<ApiResponse> => {

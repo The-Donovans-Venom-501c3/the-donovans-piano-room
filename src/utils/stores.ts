@@ -82,16 +82,9 @@ export const membershipChoiceAtom = atomWithStorage<string>(
 );
 
 export interface SignupPaymentMethod {
-  paymentMethodType: "card" | "paypal";
-  cardholderName?: string;
-  brand?: string;
-  last4?: string;
-  expiryMonth?: string;
-  expiryYear?: string;
-  billingZip?: string;
+  paymentMethodType: "paypal";
   paypalEmail?: string;
   vaultTokenId?: string;
-  signupVaultTokenId?: string;
 }
 
 export const signupPaymentMethodAtom = atom<SignupPaymentMethod | null>(null);

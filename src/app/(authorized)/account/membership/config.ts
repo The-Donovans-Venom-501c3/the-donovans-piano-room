@@ -4,9 +4,6 @@ import {
   PlanCardUIConfig,
 } from "@/interfaces/membershipInterface";
 
-/** Temporarily hide card entry/selection UI while keeping the implementation available. */
-export const CARD_PAYMENT_UI_ENABLED = false;
-
 // Button configuration interface
 export interface ButtonConfig {
   onClick?: () => void;
