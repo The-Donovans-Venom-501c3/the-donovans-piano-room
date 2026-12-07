@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { type DifficultyLevel } from "@/components/games/LevelCard";
 import { type MazeCharacter } from "../mazeCharacters";
 import MazeGameIntro from "./MazeGameIntro";
@@ -9,6 +10,7 @@ import MazeGameCharacterSelect from "./MazeGameCharacterSelect";
 import MazeGameCharacterSelected from "./MazeGameCharacterSelected";
 import MazeGameDifficultySelect from "./MazeGameDifficultySelect";
 import MazeGameDifficultySelected from "./MazeGameDifficultySelected";
+import MazeGamePlay from "./MazeGamePlay";
 
 type MazeGameScreen =
   | "intro"
@@ -16,12 +18,21 @@ type MazeGameScreen =
   | "character-selected"
   | "difficulty-select"
   | "difficulty-selected"
-  | "game-start";
+  | "game";
+
+const nextLevel: Record<DifficultyLevel, DifficultyLevel | null> = {
+  easy: "medium",
+  medium: "hard",
+  hard: null,
+};
 
 export default function MazeGame() {
   const [screen, setScreen] = useState<MazeGameScreen>("intro");
   const [character, setCharacter] = useState<MazeCharacter | null>(null);
   const [level, setLevel] = useState<DifficultyLevel | null>(null);
+  // Changing the key remounts MazeGamePlay, restarting the level with fresh state
+  const [gameKey, setGameKey] = useState(0);
+  const router = useRouter();
 
   return (
     <div className="relative h-full w-full">
@@ -34,7 +45,7 @@ export default function MazeGame() {
         priority
         className="object-cover object-bottom"
       />
-      {(screen === "difficulty-selected" || screen === "game-start") && (
+      {(screen === "difficulty-selected" || screen === "game") && (
         <Image
           src="/games/playroom/maze-game/MazeBg.svg"
           alt=""
@@ -76,7 +87,23 @@ export default function MazeGame() {
         <MazeGameDifficultySelected
           character={character}
           level={level}
-          onGotIt={() => setScreen("game-start")}
+          onGotIt={() => setScreen("game")}
+        />
+      )}
+      {screen === "game" && character && level && (
+        <MazeGamePlay
+          key={gameKey}
+          character={character}
+          level={level}
+          onTryAgain={() => setGameKey((prev) => prev + 1)}
+          onPlayAgain={() => setScreen("character-select")}
+          onNextLevel={() => {
+            const next = nextLevel[level];
+            if (!next) return setScreen("difficulty-select");
+            setLevel(next);
+            setScreen("difficulty-selected");
+          }}
+          onQuit={() => router.push("/playroom")}
         />
       )}
     </div>
