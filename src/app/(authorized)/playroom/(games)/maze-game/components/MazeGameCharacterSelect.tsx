@@ -46,7 +46,7 @@ export default function MazeGameCharacterSelect({
                 src={character.src}
                 alt=""
                 width={character.width}
-                height={186}
+                height={character.height}
                 className="h-[27vh] w-auto"
               />
               <span className="font-be-vietnam-pro text-[1.6rem] font-semibold tracking-[-0.02em] text-[#1C1A1A] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">

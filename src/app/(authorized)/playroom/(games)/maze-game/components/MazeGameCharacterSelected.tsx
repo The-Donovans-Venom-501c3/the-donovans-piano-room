@@ -38,7 +38,7 @@ export default function MazeGameCharacterSelected({
             src={info.src}
             alt=""
             width={info.width}
-            height={186}
+            height={info.height}
             className="relative h-[27vh] w-auto"
           />
           <div className="-mt-[1.5vh] h-[3vh] w-[30vh] rounded-[50%] bg-[#DDDADA]" />
