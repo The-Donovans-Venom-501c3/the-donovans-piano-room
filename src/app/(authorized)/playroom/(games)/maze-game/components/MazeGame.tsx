@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type DifficultyLevel } from "@/components/games/LevelCard";
+import { mazeBoxClassName } from "../mazeLayout";
 import { type MazeCharacter } from "../mazeCharacters";
 import MazeGameIntro from "./MazeGameIntro";
 import MazeGameCharacterSelect from "./MazeGameCharacterSelect";
@@ -52,7 +53,7 @@ export default function MazeGame() {
           width={658}
           height={477}
           priority
-          className="absolute left-[2.3%] top-[3.1%] h-auto w-[75%]"
+          className={`${mazeBoxClassName} h-auto`}
         />
       )}
 
