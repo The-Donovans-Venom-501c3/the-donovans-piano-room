@@ -36,13 +36,13 @@ export default function PlayroomDashboard() {
             onClick={() => router.push("/playroom/maze-game")}
           />
         </li>
-        <li>
+        {/* <li>
           <GameCard
             icon="/games/playroom/RhythmGame.svg"
             title="Rhythm Game"
             tips="Match the rhythm in the ocean"
           />
-        </li>
+        </li> */}
       </ul>
     </div>
   );
