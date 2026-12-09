@@ -6,6 +6,7 @@ import { heartbeatSession } from "@/lib/api/api";
 
 const HEARTBEAT_INTERVAL_MS = 60_000;
 const MIN_HEARTBEAT_GAP_MS = 45_000;
+const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
 
 const PUBLIC_AUTH_PATHS = [
   "/login",
@@ -15,7 +16,7 @@ const PUBLIC_AUTH_PATHS = [
   "/reset-password",
 ];
 
-function isPublicAuthPath(pathname: string): boolean {
+export function isPublicAuthPath(pathname: string): boolean {
   return PUBLIC_AUTH_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
@@ -24,13 +25,16 @@ function isPublicAuthPath(pathname: string): boolean {
 export default function SessionHeartbeat() {
   const pathname = usePathname();
   const lastAttemptRef = useRef(0);
+  const activeSinceHeartbeatRef = useRef(false);
 
   const sendHeartbeat = useCallback(async () => {
     if (document.visibilityState !== "visible") return;
+    if (!activeSinceHeartbeatRef.current) return;
 
     const now = Date.now();
     if (now - lastAttemptRef.current < MIN_HEARTBEAT_GAP_MS) return;
     lastAttemptRef.current = now;
+    activeSinceHeartbeatRef.current = false;
 
     try {
       await heartbeatSession();
@@ -43,25 +47,25 @@ export default function SessionHeartbeat() {
   useEffect(() => {
     if (isPublicAuthPath(pathname)) return;
 
+    activeSinceHeartbeatRef.current = true;
     void sendHeartbeat();
 
+    const markActive = () => {
+      activeSinceHeartbeatRef.current = true;
+    };
     const interval = window.setInterval(() => {
       void sendHeartbeat();
     }, HEARTBEAT_INTERVAL_MS);
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") void sendHeartbeat();
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("focus", sendHeartbeat);
-    window.addEventListener("pageshow", sendHeartbeat);
+    ACTIVITY_EVENTS.forEach((event) =>
+      window.addEventListener(event, markActive, { passive: true }),
+    );
 
     return () => {
       window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("focus", sendHeartbeat);
-      window.removeEventListener("pageshow", sendHeartbeat);
+      ACTIVITY_EVENTS.forEach((event) =>
+        window.removeEventListener(event, markActive),
+      );
     };
   }, [pathname, sendHeartbeat]);
 
