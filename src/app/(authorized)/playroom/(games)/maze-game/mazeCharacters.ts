@@ -18,7 +18,7 @@ export const mazeCharacters: {
   {
     id: "crescendo",
     name: "Crescendo the Cat",
-    src: "/games/playroom/maze-game/CharacterCrescendo.svg",
+    src: "/games/playroom/maze-game/CharacterCrescendoGrinning.svg",
     width: 140,
     height: 150,
     tileClassName: "hover:bg-[#CDF2FF] focus-visible:bg-[#CDF2FF] active:bg-[#CDF2FF]",
@@ -32,7 +32,7 @@ export const mazeCharacters: {
   {
     id: "melody",
     name: "Melody Metronome",
-    src: "/games/playroom/maze-game/CharacterMelody.svg",
+    src: "/games/playroom/maze-game/CharacterMelodyGrinning.svg",
     width: 120,
     height: 150,
     tileClassName: "hover:bg-[#EEE2FE] focus-visible:bg-[#EEE2FE] active:bg-[#EEE2FE]",
@@ -46,7 +46,7 @@ export const mazeCharacters: {
   {
     id: "allegro",
     name: "Allegro the Whole Note",
-    src: "/games/playroom/maze-game/CharacterAllegro.svg",
+    src: "/games/playroom/maze-game/CharacterAllegroGrinning.svg",
     width: 200,
     height: 141,
     tileClassName: "hover:bg-[#DBFFDA] focus-visible:bg-[#DBFFDA] active:bg-[#DBFFDA]",
