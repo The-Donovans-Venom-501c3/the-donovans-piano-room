@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import Image from "next/image";
+import { useModalDialog } from "@/utils/useModalDialog";
 import { type DifficultyLevel } from "@/components/games/LevelCard";
 import { mazeCharacters, type MazeCharacter } from "../mazeCharacters";
 
@@ -14,15 +15,9 @@ export default function MazeGameDifficultySelected({
   level: DifficultyLevel;
   onGotIt: () => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
   const titleId = useId();
   const storyId = useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
-  }, []);
 
   const info = mazeCharacters.find(({ id }) => id === character);
   if (!info) return null;
