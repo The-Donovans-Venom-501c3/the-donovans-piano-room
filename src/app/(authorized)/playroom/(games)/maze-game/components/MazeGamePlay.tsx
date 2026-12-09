@@ -15,14 +15,14 @@ export default function MazeGamePlay({
   onTryAgain, // replays the same game
   onPlayAgain, // lets user select a new character
   onNextLevel,
-  onQuit,
+  onExit,
 }: {
   character: MazeCharacter;
   level: DifficultyLevel;
   onTryAgain: () => void;
   onPlayAgain: () => void;
   onNextLevel: () => void;
-  onQuit: () => void;
+  onExit: () => void;
 }) {
   const [modal, setModal] = useState<MazeGameModal>(null);
   const [timerSeconds] = useGameTimer(modal === null);

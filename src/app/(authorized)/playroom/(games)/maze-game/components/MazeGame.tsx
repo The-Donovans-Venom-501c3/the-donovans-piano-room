@@ -104,7 +104,7 @@ export default function MazeGame() {
             setLevel(next);
             setScreen("difficulty-selected");
           }}
-          onQuit={() => router.push("/playroom")}
+          onExit={() => router.push("/playroom")}
         />
       )}
     </div>
