@@ -7,7 +7,7 @@ import { type DifficultyLevel } from "@/components/games/LevelCard";
 import { type MazeCharacter, mazeCharacters } from "../mazeCharacters";
 import { mazeBoxClassName } from "../mazeLayout";
 
-type MazeGameModal = "pause" | "quit" | "end" | null;
+type MazeGameModal = "pause" | "exit" | "end" | null;
 
 export default function MazeGamePlay({
   character,
