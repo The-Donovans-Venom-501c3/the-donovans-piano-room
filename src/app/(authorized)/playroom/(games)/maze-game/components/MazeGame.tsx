@@ -40,12 +40,21 @@ export default function MazeGame() {
       <h1 className="sr-only">Maze Game</h1>
 
       <Image
-        src="/games/playroom/maze-game/Bg.svg"
+        src="/games/playroom/maze-game/LandscapeBg.svg"
         alt=""
         fill
         priority
         className="object-cover object-bottom"
       />
+      {screen === "intro" && (
+        <Image
+          src="/games/playroom/maze-game/IntroBg.svg"
+          alt=""
+          fill
+          priority
+          className="object-cover object-bottom"
+        />
+      )}
       {(screen === "difficulty-selected" || screen === "game") && (
         <Image
           src="/games/playroom/maze-game/MazeBg.svg"
