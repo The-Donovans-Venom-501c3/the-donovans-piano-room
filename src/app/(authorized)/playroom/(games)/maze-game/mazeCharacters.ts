@@ -32,7 +32,7 @@ export const mazeCharacters: {
   {
     id: "melody",
     name: "Melody Metronome",
-    src: "/games/playroom/maze-game/CharacterMelodyGrinning.svg",
+    src: "/games/playroom/maze-game/CharacterMelodySmiling.svg",
     width: 120,
     height: 150,
     tileClassName: "hover:bg-[#EEE2FE] focus-visible:bg-[#EEE2FE] active:bg-[#EEE2FE]",
