@@ -38,7 +38,7 @@ export default function MazeGamePlay({
   return (
     <>
       {/* Sits exactly over the maze image in MazeGame */}
-      <div className={`${mazeBoxClassName} aspect-[658/477]`}>
+      <div className={`${mazeBoxClassName} aspect-[658/482]`}>
         <div
           role="timer"
           className="absolute left-1/2 top-0 -translate-x-1/2 rounded-[16px] border-[3px] border-[#5E8C51] bg-[#BCD3AE] px-[4.8rem] py-[0.6rem] font-roboto text-[4rem] font-medium tabular-nums text-[#1C1A1A]"

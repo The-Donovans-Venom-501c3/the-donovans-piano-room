@@ -60,7 +60,7 @@ export default function MazeGame() {
           src="/games/playroom/maze-game/MazeBg.svg"
           alt=""
           width={658}
-          height={477}
+          height={482}
           priority
           className={`${mazeBoxClassName} h-auto`}
         />
