@@ -50,9 +50,7 @@ export default function SignupSummary({ onComplete }: SignupSummaryProps) {
   const membershipId = selected ? selected.id : 3;
   const paymentMethodLabel = !paymentMethod
     ? "Not selected"
-    : paymentMethod.paymentMethodType === "card"
-      ? `${(paymentMethod.brand || "Card").toUpperCase()} ending in ${paymentMethod.last4 || "****"}`
-      : `PayPal${paymentMethod.paypalEmail ? ` (${paymentMethod.paypalEmail})` : ""}`;
+    : `PayPal${paymentMethod.paypalEmail ? ` (${paymentMethod.paypalEmail})` : ""}`;
 
   // Fixed static end date regardless of sign-up timestamp
   const END_DATE_TEXT = "Membership ends November 27, 2026";
@@ -68,9 +66,6 @@ export default function SignupSummary({ onComplete }: SignupSummaryProps) {
         paymentMethod
           ? {
               paymentMethodType: paymentMethod.paymentMethodType,
-              ...(paymentMethod.signupVaultTokenId
-                ? { signupVaultTokenId: paymentMethod.signupVaultTokenId }
-                : {}),
               ...(paymentMethod.paypalEmail
                 ? { paypalEmail: paymentMethod.paypalEmail }
                 : {}),
