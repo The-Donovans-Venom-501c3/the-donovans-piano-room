@@ -149,6 +149,7 @@ export const nav4leftLinks = {
   dashboard: "dashboard",
   lessons: "lessons",
   games: "games",
+  playroom: "playroom",
   musicTools: "music-tools",
   planner: "planner",
   contactUs: "contact-us",

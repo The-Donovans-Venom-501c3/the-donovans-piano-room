@@ -55,10 +55,22 @@ const config: Config = {
         montserrat: ['Montserrat', 'sans-serif'],
         roboto: ['Roboto', 'sans-serif'],
         mountains: ['var(--font-mountains-of-christmas)', 'cursive'],
+        'be-vietnam-pro': ['"Be Vietnam Pro"', 'sans-serif'],
+        'noto-sans': ['"Noto Sans"', 'sans-serif'],
+        fredoka: ['Fredoka', 'sans-serif'],
+      },
+      keyframes: {
+        'fade-in': {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+      },
+      animation: {
+        'fade-in': 'fade-in 600ms ease-out both',
       },
       boxShadow: {
         'custom': '2px 2px 4px 0px #AC7A2280', // Custom box shadow
-  
+
 
       },
     },
