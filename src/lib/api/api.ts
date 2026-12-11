@@ -1,3 +1,8 @@
+import {
+  markSessionEnded,
+  setSessionExpiryFromResponse,
+} from "@/lib/auth/sessionExpiry";
+
 /* export const apiBase =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? "/api";
 
@@ -94,6 +99,8 @@ const requestSessionEndpoint = async (
       credentials: "include",
     });
     const data = await response.json().catch(() => null);
+    if (response.ok) setSessionExpiryFromResponse(data);
+    if (response.status === 401) markSessionEnded();
     return { data, ok: response.ok, status: response.status };
   } catch (error) {
     return {

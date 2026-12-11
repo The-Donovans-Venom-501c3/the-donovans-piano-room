@@ -19,7 +19,6 @@ import { getPaymentMethodIcon } from "@/app/(authorized)/account/membership/conf
 import PaymentMethodForm, {
   PaymentMethodFormData,
 } from "@/components/payment/PaymentMethodForm";
-import PayPalCardVaultDialog from "@/components/payment/PayPalCardVaultDialog";
 import "@/styles/primary-purple-scrollbar.css";
 
 export default function PaymentMethodsPage() {
@@ -34,7 +33,6 @@ export default function PaymentMethodsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
-  const [showCardDialog, setShowCardDialog] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [confirmRemoveToken, setConfirmRemoveToken] = useState<string | null>(null);
@@ -110,24 +108,6 @@ export default function PaymentMethodsPage() {
     }
   }, [searchParams, router, loadPaymentMethods]);
 
-  useEffect(() => {
-    const cardStatus = searchParams?.get("card");
-    if (!cardStatus) return;
-    if (cardStatus === "verified") {
-      setActionError(null);
-      setActionMessage("Card verification completed. Refreshing your payment methods...");
-      void loadPaymentMethods();
-    } else if (cardStatus === "cancelled") {
-      setActionMessage(null);
-      setActionError("Card verification was cancelled.");
-    }
-    try {
-      router.replace("/account/payment-methods");
-    } catch {
-      // ignore
-    }
-  }, [searchParams, router, loadPaymentMethods]);
-
   const resetFeedback = () => {
     setActionError(null);
     setActionMessage(null);
@@ -170,14 +150,6 @@ export default function PaymentMethodsPage() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleCardSaved = async () => {
-    setShowCardDialog(false);
-    setShowAddForm(false);
-    resetFeedback();
-    setActionMessage("Card added. You can now use it for membership payments.");
-    await loadPaymentMethods();
   };
 
   const handleSetDefault = async (vaultTokenId: string) => {
@@ -280,42 +252,10 @@ export default function PaymentMethodsPage() {
                 Add a payment method
               </h2>
 
-              <section aria-labelledby="add-card-heading" className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4">
-                <div className="mb-3 flex items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
-                    1
-                  </span>
-                  <div>
-                    <h3 id="add-card-heading" className="text-base font-bold text-[#391f0f]">
-                      Credit or debit card
-                    </h3>
-                    <p className="mt-0.5 text-sm text-[#391f0f]/65">
-                      Enter card details securely in the card window.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetFeedback();
-                    setShowCardDialog(true);
-                  }}
-                  className="w-full rounded-full bg-primary-purple px-6 py-3 text-base font-bold text-white hover:bg-[#601D86] transition-colors cursor-pointer shadow-md"
-                >
-                  Add credit or debit card
-                </button>
-              </section>
-
-              <div className="my-5 flex items-center gap-3" aria-hidden="true">
-                <div className="h-px flex-1 bg-[#E8D8C7]" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[#391f0f]/50">Or</span>
-                <div className="h-px flex-1 bg-[#E8D8C7]" />
-              </div>
-
               <section aria-labelledby="add-paypal-heading" className="rounded-2xl border border-[#E8D8C7] bg-white/60 p-4">
                 <div className="mb-4 flex items-center gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-purple text-sm font-bold text-white">
-                    2
+                    1
                   </span>
                   <div>
                     <h3 id="add-paypal-heading" className="text-base font-bold text-[#391f0f]">
@@ -366,7 +306,7 @@ export default function PaymentMethodsPage() {
                 No payment methods yet
               </p>
               <p className="text-lg text-primary-gray mb-6">
-                Add a card or link your PayPal account to pay for memberships and shop orders.
+                Link your PayPal account to pay for memberships and shop orders.
               </p>
               {!showAddForm && (
                 <button
@@ -554,12 +494,6 @@ export default function PaymentMethodsPage() {
         </div>
       </div>
 
-      <PayPalCardVaultDialog
-        open={showCardDialog}
-        onClose={() => setShowCardDialog(false)}
-        onSuccess={handleCardSaved}
-        setAsDefault={paymentMethods.length === 0}
-      />
     </AuthorizedWrapper1>
   );
 }

@@ -5,6 +5,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import MobileWarningPopup from "@/components/atoms/MobileWarningPopup";
 import ScholarshipBanner from "@/components/atoms/ScholarshipBanner";
+import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 
 const mountainsOfChristmas = Mountains_of_Christmas({
   weight: ["400", "700"],
@@ -36,6 +37,7 @@ export default function RootLayout({
         />
       </head>
       <body className="pt-[var(--banners-h)]">
+        <GoogleAnalytics />
         <Providers>
           <div className="fixed top-0 left-0 z-[60] w-full">
             <ScholarshipBanner />

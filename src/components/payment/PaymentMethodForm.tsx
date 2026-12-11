@@ -22,8 +22,7 @@ const inputClasses =
   "w-full rounded-xl border border-[#391f0f]/30 bg-[#FFFDF5] px-4 py-3 text-[15px] font-medium text-[#391f0f] placeholder:text-[#391f0f]/40 focus:outline-none focus:border-primary-purple transition-colors";
 
 /**
- * PayPal wallet linking form. Cards are added through PayPalCardVaultDialog,
- * which uses PayPal-hosted card fields and never handles raw card numbers.
+ * PayPal wallet linking form.
  */
 export default function PaymentMethodForm({
   onSubmit,

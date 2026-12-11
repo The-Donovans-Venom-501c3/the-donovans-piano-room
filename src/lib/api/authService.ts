@@ -1,5 +1,9 @@
 import { UserUpdateData } from "@/interfaces/profileInterface";
 import { refreshSession } from "./api";
+import {
+    clearSessionExpiry,
+    setSessionExpiryFromResponse,
+} from "@/lib/auth/sessionExpiry";
 
 interface ApiResponse<T = any> {
     data: T | null;
@@ -91,8 +95,7 @@ export const completeSignup = async (
     email: string,
     membershipId: string | number,
     paymentMethod?: {
-        paymentMethodType: "card" | "paypal";
-        signupVaultTokenId?: string;
+        paymentMethodType: "paypal";
         paypalEmail?: string;
     }
 ): Promise<ApiResponse> => {
@@ -124,6 +127,7 @@ export const login = async (
             body: JSON.stringify({ email, password, rememberMe })
         });
         const data = await response.json().catch(() => null);
+        if (response.ok) setSessionExpiryFromResponse(data);
         return { data, ok: response.ok, status: response.status };
     } catch (error: any) {
         console.error("Login Failed:", error);
@@ -132,6 +136,7 @@ export const login = async (
 };
 
 export const logout = async (): Promise<ApiResponse> => {
+    clearSessionExpiry();
     try {
         const response = await fetch("/api/auth/logout", {
             method: "POST",
