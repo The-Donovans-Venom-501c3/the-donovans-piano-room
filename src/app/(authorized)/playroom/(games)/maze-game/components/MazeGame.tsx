@@ -67,7 +67,9 @@ export default function MazeGame() {
       )}
 
       {screen === "intro" && (
-        <MazeGameIntro onPlay={() => setScreen("character-select")} />
+        <MazeGameIntro
+          onPlay={() => setScreen("character-select")}
+        />
       )}
       {screen === "character-select" && (
         <MazeGameCharacterSelect
