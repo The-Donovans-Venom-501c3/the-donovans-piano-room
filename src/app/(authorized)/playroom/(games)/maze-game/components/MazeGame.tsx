@@ -4,7 +4,6 @@ import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type DifficultyLevel } from "@/components/games/LevelCard";
-import { mazeBoxClassName } from "../mazeLayout";
 import { type MazeCharacter } from "../mazeCharacters";
 import MazeGameIntro from "./MazeGameIntro";
 import MazeGameCharacterSelect from "./MazeGameCharacterSelect";
@@ -12,6 +11,7 @@ import MazeGameCharacterSelected from "./MazeGameCharacterSelected";
 import MazeGameDifficultySelect from "./MazeGameDifficultySelect";
 import MazeGameDifficultySelected from "./MazeGameDifficultySelected";
 import MazeGamePlay from "./MazeGamePlay";
+import "./MazeGame.scss";
 
 type MazeGameScreen =
   | "intro"
@@ -36,7 +36,7 @@ export default function MazeGame() {
   const router = useRouter();
 
   return (
-    <div className="relative h-full w-full">
+    <div className="maze-game">
       <h1 className="sr-only">Maze Game</h1>
 
       <Image
@@ -44,7 +44,7 @@ export default function MazeGame() {
         alt=""
         fill
         priority
-        className="object-cover object-bottom"
+        className="maze-game__bg"
       />
       {screen === "intro" && (
         <Image
@@ -52,7 +52,7 @@ export default function MazeGame() {
           alt=""
           fill
           priority
-          className="object-cover object-bottom"
+          className="maze-game__bg"
         />
       )}
       {(screen === "difficulty-selected" || screen === "game") && (
@@ -62,7 +62,7 @@ export default function MazeGame() {
           width={658}
           height={482}
           priority
-          className={`${mazeBoxClassName} h-auto`}
+          className="maze-game__maze-box"
         />
       )}
 

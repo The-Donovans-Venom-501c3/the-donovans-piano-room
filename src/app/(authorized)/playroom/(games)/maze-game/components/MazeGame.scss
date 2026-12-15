@@ -1,0 +1,576 @@
+// Maze Game styles, imported once in MazeGame.tsx. Every maze screen renders inside
+// MazeGame, so they all get these styles.
+// Imported SCSS is global in the app router, so every class starts with `maze-`.
+
+// Colors
+$black: #1C1A1A;
+$white: #FFFFFF;
+$backdrop: #000000;
+$purple: #6F219E;
+$purple-dark: #5C1A85;
+$purple-shadow: #420763;
+$purple-light: #F3E8FF;
+$orange: #E98427;
+$bubble: #F8DCB0;
+$shadow-gray: #DDDADA;
+$timer-bg: #BCD3AE;
+$timer-border: #5E8C51;
+
+// Fonts are Tailwind classes in the components (font-be-vietnam-pro, font-noto-sans, etc.)
+
+$ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+// Per-character values. The keys must match `MazeCharacter` in mazeCharacters.ts.
+$tile-colors: (
+  crescendo: #CDF2FF,
+  melody: #EEE2FE,
+  allegro: #DBFFDA,
+);
+// Nudges each catchphrase bubble so its tail points at the character
+$bubble-offsets: (
+  crescendo: -1vh,
+  melody: -6vh,
+  allegro: -4vh,
+);
+$vibing-widths: (
+  crescendo: 25vh,
+  melody: 25vh,
+  allegro: 29.5vh,
+);
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 4px solid $purple;
+    outline-offset: 4px;
+  }
+}
+
+@mixin reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @content;
+  }
+}
+
+@keyframes maze-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+// ---------- Layout ----------
+
+.maze-game {
+  position: relative;
+  width: 100%;
+  height: 100%;
+
+  &__bg {
+    object-fit: cover;
+    object-position: bottom;
+  }
+
+  // Where the maze sits in the game area, and its shape.
+  // Shared by the maze image and MazeGamePlay's overlay, so the two always line up.
+  &__maze-box {
+    position: absolute;
+    top: 3.1%;
+    left: 2.3%;
+    width: 70%;
+    height: auto;
+    aspect-ratio: 658 / 482;
+  }
+}
+
+// ---------- Shared pieces ----------
+
+// The white card on the character and difficulty screens
+.maze-card {
+  position: absolute;
+  inset: 13.5% 6%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background-color: $white;
+
+  // Fades each child in when the screen opens
+  &--fade-in > * {
+    animation: maze-fade-in 600ms ease-out both;
+
+    @include reduced-motion {
+      animation: none;
+    }
+  }
+}
+
+.maze-heading {
+  color: $black;
+  font-size: 3.2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+
+  &:focus {
+    outline: none;
+  }
+
+  &--orange,
+  &__highlight {
+    color: $orange;
+  }
+}
+
+.maze-bubble {
+  position: relative;
+  border-radius: 16px;
+  background-color: $bubble;
+  color: $black;
+  font-size: 1.4rem;
+
+  &__tail {
+    position: absolute;
+    background-color: $bubble;
+  }
+}
+
+// The character artwork with the closed eyes
+.maze-vibing {
+  height: auto;
+
+  @each $id, $width in $vibing-widths {
+    &--#{$id} {
+      width: $width;
+    }
+  }
+}
+
+// ---------- Intro ----------
+
+.maze-intro {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  width: 57%;
+  transform: translateX(-50%);
+
+  &__art {
+    width: 100%;
+    height: auto;
+  }
+
+  &__play {
+    position: absolute;
+    top: 79.3%;
+    left: 50%;
+    width: 23.5%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    transition: background-color 150ms $ease;
+
+    &:hover,
+    &:active {
+      background-color: rgba($white, 0.2);
+    }
+
+    // Undo the global button:active (QuizScreen.scss)
+    &:active {
+      transform: translate(-50%, -50%);
+      box-shadow: none;
+    }
+
+    @include focus-ring;
+
+    @include reduced-motion {
+      transition: none;
+    }
+  }
+
+  &__allegro,
+  &__crescendo {
+    position: absolute;
+    height: auto;
+    pointer-events: none;
+  }
+
+  &__allegro {
+    bottom: 15%;
+    left: 0;
+    width: 27%;
+  }
+
+  &__crescendo {
+    bottom: 13.5%;
+    left: 54%;
+    width: 37.7%;
+  }
+}
+
+// ---------- Character select ----------
+
+.maze-character-select {
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    margin-top: 4.65rem;
+    padding: 0 3.5%;
+  }
+
+  &__item {
+    display: flex;
+    justify-content: center;
+  }
+
+  &__tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3.3vh;
+    width: 93%;
+    padding: 3.3vh 0 2vh;
+    border-radius: 16px;
+    transition: background-color 150ms $ease;
+
+    // Undo the global button:active (QuizScreen.scss)
+    &:active {
+      transform: none;
+      box-shadow: none;
+    }
+
+    @include focus-ring;
+
+    @include reduced-motion {
+      transition: none;
+    }
+
+    @each $id, $color in $tile-colors {
+      &--#{$id} {
+        &:hover,
+        &:focus-visible,
+        &:active {
+          background-color: $color;
+        }
+      }
+    }
+  }
+
+  &__image {
+    width: auto;
+    height: 27vh;
+  }
+
+  // Hidden until the tile is hovered or focused, but still read by screen readers
+  &__name {
+    color: $black;
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    opacity: 0;
+    transition: opacity 150ms $ease;
+
+    @include reduced-motion {
+      transition: none;
+    }
+  }
+
+  &__tile:hover &__name,
+  &__tile:focus-visible &__name {
+    opacity: 1;
+  }
+}
+
+// ---------- Character selected ----------
+
+.maze-character-selected {
+  justify-content: flex-start;
+  padding: 7vh 8.2% 9.6vh;
+
+  &__scene {
+    display: flex;
+    align-items: flex-start;
+    margin-top: 11.8vh;
+  }
+
+  &__character {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  &__image {
+    position: relative;
+    width: auto;
+    height: 27vh;
+  }
+
+  &__shadow {
+    width: 30vh;
+    height: 3vh;
+    margin-top: -1.5vh;
+    border-radius: 50%;
+    background-color: $shadow-gray;
+  }
+
+  &__bubble {
+    max-width: 26vh;
+    padding: 1.2rem 1.6rem;
+
+    @each $id, $offset in $bubble-offsets {
+      &--#{$id} {
+        margin-left: $offset;
+      }
+    }
+  }
+
+  &__tail {
+    bottom: -19px;
+    left: 2px;
+    width: 32px;
+    height: 32px;
+    clip-path: polygon(30% 0, 100% 0, 0 100%);
+  }
+
+  &__buttons {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: auto;
+  }
+}
+
+// Back and Next
+.maze-pill-button {
+  padding: 0.8rem 2.4rem;
+  border: 2px solid $purple;
+  border-radius: 9999px;
+  font-size: 1.6rem;
+  font-weight: 700;
+  transition-property: color, background-color, border-color;
+  transition-duration: 200ms;
+  transition-timing-function: $ease;
+
+  // Replaces the global button:active (QuizScreen.scss)
+  &:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  @include focus-ring;
+
+  @include reduced-motion {
+    transition: none;
+  }
+
+  &--back {
+    background-color: $white;
+    color: $purple;
+
+    &:hover,
+    &:active {
+      background-color: $purple-light;
+    }
+  }
+
+  &--next {
+    background-color: $purple;
+    color: $white;
+
+    &:hover,
+    &:active {
+      border-color: $purple-dark;
+      background-color: $purple-dark;
+    }
+  }
+}
+
+// ---------- Difficulty select ----------
+
+.maze-difficulty-select {
+  padding: 0 4%;
+
+  &__content {
+    display: flex;
+    align-items: flex-end;
+    gap: 3.7rem;
+    width: 100%;
+    margin-top: 5.6rem;
+  }
+
+  &__guide {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  &__bubble {
+    width: 100%;
+    padding: 2rem 2.4rem;
+  }
+
+  &__bubble-cta {
+    margin-top: 1.2rem;
+    font-weight: 700;
+  }
+
+  &__tail {
+    bottom: -29px;
+    left: 48%;
+    width: 48px;
+    height: 48px;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+
+  &__character {
+    margin-top: 1vh;
+    margin-left: -1.2rem;
+  }
+
+  &__levels {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 2rem;
+  }
+}
+
+// ---------- Level dialog ----------
+
+.maze-level-dialog {
+  width: 56vw;
+  max-width: none;
+  // The global `* { margin: 0 }` reset removes the margin that centers a dialog
+  margin: auto;
+  padding: 4rem;
+  border: none;
+  border-radius: 32px;
+  background-color: $white;
+
+  &::backdrop {
+    background-color: rgba($backdrop, 0.2);
+  }
+
+  &__content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  &__title {
+    margin-top: 4rem;
+    color: $black;
+    font-size: 2.4rem;
+    font-weight: 600;
+    letter-spacing: -0.6px;
+  }
+
+  &__story {
+    max-width: 50rem;
+    margin-top: 1.6rem;
+    color: $black;
+    font-size: 1.6rem;
+    letter-spacing: -0.02em;
+  }
+
+  &__button {
+    width: 48%;
+    height: 4.2rem;
+    margin-top: 3rem;
+    border-radius: 10px;
+    background-color: $purple;
+    box-shadow: 0 5px 0 0 $purple-shadow;
+    color: $white;
+    font-size: 1.6rem;
+    transition-property: color, background-color, border-color;
+    transition-duration: 200ms;
+    transition-timing-function: $ease;
+
+    &:hover {
+      background-color: $purple-dark;
+    }
+
+    // Replaces the global button:active (QuizScreen.scss)
+    &:active {
+      transform: translateY(4px);
+      background-color: $purple-dark;
+      box-shadow: 0 1px 0 0 $purple-shadow;
+    }
+
+    @include focus-ring;
+
+    @include reduced-motion {
+      transition: none;
+    }
+  }
+}
+
+// ---------- Game ----------
+
+.maze-play {
+  &__timer {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.6rem 4.8rem;
+    border: 3px solid $timer-border;
+    border-radius: 16px;
+    background-color: $timer-bg;
+    color: $black;
+    font-size: 4rem;
+    font-weight: 500;
+    // Every digit the same width, so the timer doesn't jiggle each second
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__note {
+    position: absolute;
+    width: 4.8%;
+    height: auto;
+
+    &--whole {
+      top: 28.4%;
+      left: 24.8%;
+    }
+
+    &--quarter {
+      top: 79.5%;
+      left: 85.4%;
+    }
+  }
+
+  &__heading {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 1.5rem;
+    padding: 1.2rem 4.8rem;
+    border: 3px solid $orange;
+    border-radius: 12px;
+    background-color: $bubble;
+    color: $black;
+    font-size: 2.2rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  &__mascot {
+    position: absolute;
+    right: 1.3%;
+    bottom: 2.6%;
+    width: 15.3%;
+    height: auto;
+    transform: scaleX(-1);
+  }
+}
