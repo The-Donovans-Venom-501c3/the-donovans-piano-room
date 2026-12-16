@@ -30,8 +30,8 @@ const sections: NavItem[] = [
   { name: "E-books", id: "ebooks" },
   { name: "Videos", id: "videos" },
   { name: "Live sessions", id: "live-sessions" },
-  { name: "Audiobooks", id: "audiobooks" },
-  { name: "Ear training", id: "ear-training" },
+ // { name: "Audiobooks", id: "audiobooks" },
+  //{ name: "Ear training", id: "ear-training" },
 ];
 
 function LessonsPageContent() {
@@ -220,19 +220,19 @@ function LessonsPageContent() {
           />
         );
 
-      case "audiobooks":
-        return (
-          <div className="p-6 text-[#3F3B3C] text-lg font-medium text-center py-12">
-            Audiobooks coming soon
-          </div>
-        );
+      //case "audiobooks":
+        //return (
+          //<div className="p-6 text-[#3F3B3C] text-lg font-medium text-center py-12">
+          //  Audiobooks coming soon
+          //</div>
+        //);
 
-      case "ear-training":
-        return (
-          <div className="p-6 text-[#3F3B3C] text-lg font-medium text-center py-12">
-            Ear training coming soon
-          </div>
-        );
+     // case "ear-training":
+      //  return (
+        // <div className="p-6 text-[#3F3B3C] text-lg font-medium text-center py-12">
+          //  Ear training coming soon
+         // </div>
+       // );
 
       default:
         return null;
