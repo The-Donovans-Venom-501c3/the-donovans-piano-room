@@ -6,6 +6,7 @@ import { formatTime, useGameTimer } from "@/utils/useGameTimer";
 import { type DifficultyLevel } from "@/components/games/LevelCard";
 import { type MazeCharacter, mazeCharacters } from "../mazeCharacters";
 import { easyMaze, type Direction } from "../mazePaths";
+import MazeGameEndDialog from "./MazeGameEndDialog";
 
 type MazeGameModal = "pause" | "exit" | "end" | null;
 
@@ -211,6 +212,15 @@ export default function MazeGamePlay({
         <p className="sr-only">Use the arrow buttons or your arrow keys to move.</p>
         <p className="sr-only" aria-live="polite">{announcement}</p>
       </div>
+
+      {modal === "end" && (
+        <MazeGameEndDialog
+          character={character}
+          seconds={timerSeconds}
+          onPlayAgain={onTryAgain}
+          onBackToGames={onExit}
+        />
+      )}
     </>
   );
 }

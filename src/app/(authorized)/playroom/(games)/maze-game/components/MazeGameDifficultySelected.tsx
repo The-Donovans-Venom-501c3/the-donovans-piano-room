@@ -33,9 +33,9 @@ export default function MazeGameDifficultySelected({
         event.preventDefault();
         onGotIt();
       }}
-      className="maze-level-dialog"
+      className="maze-dialog"
     >
-      <div className="maze-level-dialog__content">
+      <div className="maze-dialog__content">
         <Image
           src={info.vibingSrc}
           alt=""
@@ -46,19 +46,19 @@ export default function MazeGameDifficultySelected({
 
         <h2
           id={titleId}
-          className="maze-level-dialog__title font-fredoka"
+          className="maze-dialog__title font-fredoka"
         >
           {levelName}: Level 1
         </h2>
 
-        <p id={storyId} className="maze-level-dialog__story font-noto-sans">
+        <p id={storyId} className="maze-dialog__story font-noto-sans">
           Oh no! The other village has no music! Can you bring them the <strong>whole note?</strong>
         </p>
 
         <button
           type="button"
           onClick={onGotIt}
-          className="maze-level-dialog__button font-noto-sans"
+          className="maze-dialog__button font-noto-sans"
         >
           Got it!
         </button>

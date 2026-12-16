@@ -447,9 +447,9 @@ $snatched-positions: (
   }
 }
 
-// ---------- Level dialog ----------
+// ---------- Dialogs ----------
 
-.maze-level-dialog {
+.maze-dialog {
   width: 56vw;
   max-width: none;
   // The global `* { margin: 0 }` reset removes the margin that centers a dialog
@@ -510,11 +510,46 @@ $snatched-positions: (
       box-shadow: 0 1px 0 0 $purple-shadow;
     }
 
+    &--secondary {
+      background-color: $white;
+      box-shadow: inset 0 0 0 2px $purple, 0 5px 0 0 $purple-shadow;
+      color: $purple;
+
+      &:hover,
+      &:active {
+        background-color: $purple-light;
+      }
+
+      &:active {
+        box-shadow: inset 0 0 0 2px $purple, 0 1px 0 0 $purple-shadow;
+      }
+    }
+
     @include focus-ring;
 
     @include reduced-motion {
       transition: none;
     }
+  }
+
+  &__time {
+    margin-top: 1.2rem;
+    color: $black;
+    font-size: 1.8rem;
+  }
+
+  &__buttons {
+    display: flex;
+    gap: 2rem;
+    width: 80%;
+    margin-top: 3rem;
+  }
+
+  // Side by side, the buttons share the row instead of using their own width and margin
+  &__buttons &__button {
+    flex: 1 1 0%;
+    width: auto;
+    margin-top: 0;
   }
 }
 
