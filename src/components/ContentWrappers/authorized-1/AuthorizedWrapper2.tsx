@@ -13,6 +13,7 @@ export default function AuthorizedWrapper2({
   contentHeader,
   contentClassName,
   requiresMembership = false,
+  background,
 }: {
   children: React.ReactNode;
   pageTitle: string;
@@ -21,13 +22,17 @@ export default function AuthorizedWrapper2({
   /** Extra classes for the inner content column (e.g. route-scoped styles). */
   contentClassName?: string;
   requiresMembership?: boolean;
+  /** Art drawn behind the header, content, and footer, e.g. a spotlight beam. */
+  background?: React.ReactNode;
 }) {
   return (
     <div className="flex w-[100vw] h-[100vh] bg-[#F5E8FF] overflow-hidden">
       <Navbar4Left openedLink={openedLink} />
 
       {/* Main Column */}
-      <div className="w-full min-w-0 flex flex-col h-full overflow-hidden">
+      <div className="relative w-full min-w-0 flex flex-col h-full overflow-hidden">
+        {background}
+
         {/* Fixed Header */}
         <div className="relative z-40 h-[9.7vh] shrink-0 border-b border-[#ECD6FE] flex justify-center items-center backdrop-blur-sm">
           <div className="w-[84.7%] flex justify-between items-center">
