@@ -15,6 +15,10 @@ const MOVE_MS = 500;
 // How long the winking mascot stays at the village before the end dialog opens
 const FINISH_PAUSE_MS = 1200;
 
+// The big mascot's bubble from the first move until the whole note is grabbed
+const WHOLE_NOTE_FACT =
+  "The whole note is a single note equivalent to or lasting as long as two half notes or four quarter notes.";
+
 const directions: Direction[] = ["up", "down", "left", "right"];
 
 const arrows: Record<Direction, { src: string; width: number; height: number }> = {
@@ -53,6 +57,8 @@ export default function MazeGamePlay({
   const [hasNote, setHasNote] = useState(false);
   // Stopped at the quarter note without the whole note: the mascot cries and the big mascot reminds the player
   const [atQuarterNote, setAtQuarterNote] = useState(false);
+  // The whole note fact shows from the first move until the mascot grabs the whole note
+  const [hasMoved, setHasMoved] = useState(false);
   const [finished, setFinished] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
@@ -73,11 +79,14 @@ export default function MazeGamePlay({
     setIsMoving(true);
     setAtQuarterNote(false);
 
+    const isFirstMove = !hasMoved;
+    setHasMoved(true);
+
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    timeoutRef.current = setTimeout(() => arrive(next), reduceMotion ? 0 : MOVE_MS);
+    timeoutRef.current = setTimeout(() => arrive(next, isFirstMove), reduceMotion ? 0 : MOVE_MS);
   }
 
-  function arrive(pointId: string) {
+  function arrive(pointId: string, isFirstMove: boolean) {
     setIsMoving(false);
 
     if (pointId === easyMaze.village && hasNote) {
@@ -90,17 +99,18 @@ export default function MazeGamePlay({
     const open = directions.filter((direction) => easyMaze.points[pointId].exits[direction]);
     const list = new Intl.ListFormat("en", { type: "disjunction" }).format(open);
 
+    let message = `You can go ${list}.`;
     if (pointId === easyMaze.wholeNote && !hasNote) {
       setHasNote(true);
-      setAnnouncement(`You snatched the whole note! Now bring it back to the village. You can go ${list}.`);
+      message = `You snatched the whole note! Now bring it back to the village. ${message}`;
     } else if (pointId === easyMaze.quarterNote && !hasNote) {
       setAtQuarterNote(true);
-      setAnnouncement(`Oh no, that's a quarter note! Remember, we're looking for the missing whole note. You can go ${list}.`);
+      message = `Oh no, that's a quarter note! Remember, we're looking for the missing whole note. ${message}`;
     } else if (pointId === easyMaze.village) {
-      setAnnouncement(`Find the whole note first, then bring it back here. You can go ${list}.`);
-    } else {
-      setAnnouncement(`You can go ${list}.`);
+      message = `Find the whole note first, then bring it back here. ${message}`;
     }
+    // Screen readers hear the fact once, with the first move
+    setAnnouncement(isFirstMove ? `${WHOLE_NOTE_FACT} ${message}` : message);
   }
 
   useEffect(() => {
@@ -131,6 +141,9 @@ export default function MazeGamePlay({
     atQuarterNote && info.cryingSrc && info.cryingWidth && info.cryingHeight
       ? { src: info.cryingSrc, width: info.cryingWidth, height: info.cryingHeight }
       : null;
+  // Which of the big mascot's bubbles is showing
+  const bubble = atQuarterNote ? "reminder" : hasMoved && !hasNote ? "fact" : null;
+
   const walkerImage = hasNote
     ? { src: info.winkingSrc, width: info.winkingWidth, height: info.winkingHeight }
     : crying ?? { src: info.smilingSrc, width: info.smilingWidth, height: info.smilingHeight };
@@ -175,15 +188,25 @@ export default function MazeGamePlay({
           height={info.height}
           className={`maze-play__mascot maze-play__mascot--${info.id}`}
         />
-        {atQuarterNote && (
-          <p className={`maze-bubble maze-play__bubble maze-play__bubble--${info.id} font-noto-sans`}>
-            Remember, we’re looking for the missing <strong>whole note!</strong>
-            <span
-              aria-hidden="true"
-              className="maze-bubble__tail maze-play__bubble-tail"
-            />
-          </p>
-        )}
+        {/* Both bubbles stay on the page so they can fade out as well as in. The reminder takes the fact's place at the quarter note. */}
+        <p
+          className={`maze-bubble maze-play__bubble maze-play__bubble--${info.id}${bubble === "fact" ? "" : " maze-play__bubble--hidden"} font-noto-sans`}
+        >
+          {WHOLE_NOTE_FACT}
+          <span
+            aria-hidden="true"
+            className="maze-bubble__tail maze-play__bubble-tail"
+          />
+        </p>
+        <p
+          className={`maze-bubble maze-play__bubble maze-play__bubble--${info.id}${bubble === "reminder" ? "" : " maze-play__bubble--hidden"} font-noto-sans`}
+        >
+          Remember, we’re looking for the missing <strong>whole note!</strong>
+          <span
+            aria-hidden="true"
+            className="maze-bubble__tail maze-play__bubble-tail"
+          />
+        </p>
 
         <div
           className="maze-play__walker"

@@ -638,17 +638,27 @@ $reminder-positions: (
     }
   }
 
-  // The reminder above the big mascot at the quarter note. Its tail points down at the mascot's head.
+  // The big mascot's bubbles (the whole note fact and the quarter note reminder).
+  // Its tail points down at the mascot's head.
   &__bubble {
     position: absolute;
     width: 21%;
     padding: 2rem;
     font-size: 1.8rem;
     line-height: 1.3;
-    animation: maze-fade-in 300ms ease-out both;
+    // Both bubbles stay on the page and fade between shown and hidden. `visibility` waits for
+    // the fade to finish before hiding, and hides the bubble from screen readers too.
+    transition:
+      opacity 300ms $ease,
+      visibility 300ms;
 
     @include reduced-motion {
-      animation: none;
+      transition: none;
+    }
+
+    &--hidden {
+      opacity: 0;
+      visibility: hidden;
     }
 
     @each $id, $position in $reminder-positions {
