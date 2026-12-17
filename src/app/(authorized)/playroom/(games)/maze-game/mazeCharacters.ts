@@ -19,6 +19,11 @@ export const mazeCharacters: {
   winkingSrc: string;
   winkingWidth: number;
   winkingHeight: number;
+  // The character artwork crying, shown at the quarter note (the wrong note).
+  // Only Crescendo has one so far; the others keep smiling.
+  cryingSrc?: string;
+  cryingWidth?: number;
+  cryingHeight?: number;
 }[] = [
   {
     id: "crescendo",
@@ -36,6 +41,9 @@ export const mazeCharacters: {
     winkingSrc: "/games/playroom/maze-game/CharacterCrescendoWinking.svg",
     winkingWidth: 32,
     winkingHeight: 34,
+    cryingSrc: "/games/playroom/maze-game/CharacterCrescendoCrying.svg",
+    cryingWidth: 242,
+    cryingHeight: 230,
   },
   {
     id: "melody",

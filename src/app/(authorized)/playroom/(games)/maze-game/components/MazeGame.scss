@@ -46,6 +46,20 @@ $snatched-positions: (
   allegro: (46%, 0%),
 );
 
+// The big mascot during the game, as (width, left) in % of the maze
+$mascot-sizes: (
+  crescendo: (22%, 100%),
+  melody: (22%, 100%),
+  allegro: (25%, 97%),
+);
+// Where the quarter note reminder bubble sits so its tail points at the big mascot's head,
+// as (bottom, left) in % of the maze
+$reminder-positions: (
+  crescendo: (33%, 93%),
+  melody: (41.5%, 96%),
+  allegro: (25%, 96.5%),
+);
+
 @mixin focus-ring {
   &:focus-visible {
     outline: 4px solid $purple;
@@ -613,10 +627,44 @@ $snatched-positions: (
   &__mascot {
     position: absolute;
     bottom: 0;
-    left: 100%;
-    width: 22%;
     height: auto;
     transform: translateX(-20%) scaleX(-1);
+
+    @each $id, $size in $mascot-sizes {
+      &--#{$id} {
+        width: list.nth($size, 1);
+        left: list.nth($size, 2);
+      }
+    }
+  }
+
+  // The reminder above the big mascot at the quarter note. Its tail points down at the mascot's head.
+  &__bubble {
+    position: absolute;
+    width: 21%;
+    padding: 2rem;
+    font-size: 1.8rem;
+    line-height: 1.3;
+    animation: maze-fade-in 300ms ease-out both;
+
+    @include reduced-motion {
+      animation: none;
+    }
+
+    @each $id, $position in $reminder-positions {
+      &--#{$id} {
+        bottom: list.nth($position, 1);
+        left: list.nth($position, 2);
+      }
+    }
+  }
+
+  &__bubble-tail {
+    bottom: -2.2rem;
+    left: 55%;
+    width: 3.2rem;
+    height: 2.4rem;
+    clip-path: polygon(30% 0, 100% 0, 0 100%);
   }
 
   // The mascot and its arrows, centered on its point on the path
@@ -638,8 +686,20 @@ $snatched-positions: (
     width: 100%;
     height: auto;
 
+    // CharacterCrescendoCrying.svg has empty space on its left (about a sixth of its width),
+    // so it's drawn wider and pulled left to line the cat up with the smiling one
+    &--crying {
+      width: 120%;
+      margin-left: -20%;
+    }
+
     &--left {
       transform: scaleX(-1);
+    }
+
+    // Flipped, the empty space is on the right, so no pull is needed
+    &--crying.maze-play__walker-image--left {
+      margin-left: 0;
     }
   }
 

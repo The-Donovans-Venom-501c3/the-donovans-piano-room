@@ -13,11 +13,14 @@ export type MazePoint = {
 export const easyMaze: {
   start: string;
   wholeNote: string;
+  // Just above the quarter note, which blocks the path: the wrong note
+  quarterNote: string;
   village: string;
   points: Record<string, MazePoint>;
 } = {
   start: "o",
   wholeNote: "w",
+  quarterNote: "h",
   village: "v",
   points: {
     a: { x: 12.1, y: 14.6, exits: { right: "b" } },
@@ -27,7 +30,8 @@ export const easyMaze: {
     e: { x: 62.1, y: 14.6, exits: { right: "f" } },
     f: { x: 87.1, y: 14.6, exits: { left: "e", down: "d" } },
     g: { x: 87.1, y: 49, exits: { up: "d", down: "h", left: "m" } },
-    h: { x: 87.1, y: 81.3, exits: { up: "g", left: "t" } },
+    // Stops short of the quarter note on the corner (81.3), so the note stays in view
+    h: { x: 87.1, y: 72, exits: { up: "g" } },
     i: { x: 12.1, y: 32.3, exits: { right: "w", down: "p" } },
     w: { x: 27.3, y: 32.3, exits: { left: "i", right: "j" } },
     j: { x: 33.3, y: 32.3, exits: { left: "w", down: "k" } },
@@ -40,7 +44,6 @@ export const easyMaze: {
     q: { x: 12.1, y: 64.6, exits: { right: "l", down: "r" } },
     r: { x: 12.1, y: 81.3, exits: { up: "q", right: "s" } },
     s: { x: 48.5, y: 81.3, exits: { left: "r", down: "v" } },
-    t: { x: 66.7, y: 81.3, exits: { right: "h" } },
     v: { x: 48.5, y: 91.7, exits: { up: "s" } },
   },
 };

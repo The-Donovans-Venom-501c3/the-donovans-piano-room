@@ -51,6 +51,8 @@ export default function MazeGamePlay({
   const [isMoving, setIsMoving] = useState(false);
   const [facingLeft, setFacingLeft] = useState(false);
   const [hasNote, setHasNote] = useState(false);
+  // Stopped at the quarter note without the whole note: the mascot cries and the big mascot reminds the player
+  const [atQuarterNote, setAtQuarterNote] = useState(false);
   const [finished, setFinished] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
@@ -69,6 +71,7 @@ export default function MazeGamePlay({
     if (direction === "left" || direction === "right") setFacingLeft(direction === "left");
     setPosition(next);
     setIsMoving(true);
+    setAtQuarterNote(false);
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     timeoutRef.current = setTimeout(() => arrive(next), reduceMotion ? 0 : MOVE_MS);
@@ -90,6 +93,9 @@ export default function MazeGamePlay({
     if (pointId === easyMaze.wholeNote && !hasNote) {
       setHasNote(true);
       setAnnouncement(`You snatched the whole note! Now bring it back to the village. You can go ${list}.`);
+    } else if (pointId === easyMaze.quarterNote && !hasNote) {
+      setAtQuarterNote(true);
+      setAnnouncement(`Oh no, that's a quarter note! Remember, we're looking for the missing whole note. You can go ${list}.`);
     } else if (pointId === easyMaze.village) {
       setAnnouncement(`Find the whole note first, then bring it back here. You can go ${list}.`);
     } else {
@@ -120,6 +126,15 @@ export default function MazeGamePlay({
   const info = mazeCharacters.find(({ id }) => id === character);
   if (!info) return null;
 
+  // Characters without crying artwork keep smiling at the quarter note
+  const crying =
+    atQuarterNote && info.cryingSrc && info.cryingWidth && info.cryingHeight
+      ? { src: info.cryingSrc, width: info.cryingWidth, height: info.cryingHeight }
+      : null;
+  const walkerImage = hasNote
+    ? { src: info.winkingSrc, width: info.winkingWidth, height: info.winkingHeight }
+    : crying ?? { src: info.smilingSrc, width: info.smilingWidth, height: info.smilingHeight };
+
   return (
     <>
       {/* Sits exactly over the maze image in MazeGame */}
@@ -142,7 +157,11 @@ export default function MazeGamePlay({
           />
         )}
         <Image
-          src="/games/playroom/maze-game/QuarterNote.svg"
+          src={
+            atQuarterNote
+              ? "/games/playroom/maze-game/QuarterNoteWrong.svg"
+              : "/games/playroom/maze-game/QuarterNote.svg"
+          }
           alt="Quarter note"
           width={37}
           height={37}
@@ -154,19 +173,28 @@ export default function MazeGamePlay({
           alt=""
           width={info.width}
           height={info.height}
-          className="maze-play__mascot"
+          className={`maze-play__mascot maze-play__mascot--${info.id}`}
         />
+        {atQuarterNote && (
+          <p className={`maze-bubble maze-play__bubble maze-play__bubble--${info.id} font-noto-sans`}>
+            Remember, we’re looking for the missing <strong>whole note!</strong>
+            <span
+              aria-hidden="true"
+              className="maze-bubble__tail maze-play__bubble-tail"
+            />
+          </p>
+        )}
 
         <div
           className="maze-play__walker"
           style={{ left: `${point.x}%`, top: `${point.y}%` }}
         >
           <Image
-            src={hasNote ? info.winkingSrc : info.smilingSrc}
+            src={walkerImage.src}
             alt={info.name}
-            width={hasNote ? info.winkingWidth : info.smilingWidth}
-            height={hasNote ? info.winkingHeight : info.smilingHeight}
-            className={`maze-play__walker-image${facingLeft ? " maze-play__walker-image--left" : ""}`}
+            width={walkerImage.width}
+            height={walkerImage.height}
+            className={`maze-play__walker-image${crying ? " maze-play__walker-image--crying" : ""}${facingLeft ? " maze-play__walker-image--left" : ""}`}
           />
           {hasNote && (
             <Image
