@@ -4,16 +4,15 @@ import InputForm from "@/components/atoms/form-input";
 import PasswordInput from "@/components/auth/password-input";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Button1 from "@/components/atoms/Button1";
 import { login } from "@/lib/api/authService";
 import { getUser } from "@/lib/api/userService";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import { profileAtom, lockoutUntilAtom, failedAttemptsAtom } from "@/utils/stores";
 import { useRouter } from "next/navigation";
 
 export default function LoginForm() {
-    const profile = useAtomValue(profileAtom);
     const setProfile = useSetAtom(profileAtom);
     const [lockoutUntil, setLockoutUntil] = useAtom(lockoutUntilAtom);
     const [failedAttempts, setFailedAttempts] = useAtom(failedAttemptsAtom);
@@ -21,12 +20,12 @@ export default function LoginForm() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [rememberMe, setRememberMe] = useState(false);
-    const [disabled, setDisabled] = useState(false);
     const [inputError, setInputError] = useState<string | null>(null);
     const [bannerError, setBannerError] = useState<string | null>(null);
     const [isMounted, setIsMounted] = useState(false);
     const [now, setNow] = useState<number>(Date.now());
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const loginInFlight = useRef(false);
 
     const router = useRouter();
 
@@ -34,30 +33,6 @@ export default function LoginForm() {
         setIsMounted(true);
         setNow(Date.now());
     }, []);
-
-    // 💡 Verify session when arriving at /login: if already logged in, send to /dashboard
-    useEffect(() => {
-        if (!isMounted) return;
-
-        const checkExistingSession = async () => {
-            if (profile?.id) {
-                router.replace("/dashboard");
-                return;
-            }
-
-            try {
-                const { data, ok } = await getUser();
-                if (ok && data?.id) {
-                    setProfile(data);
-                    router.replace("/dashboard");
-                }
-            } catch (e) {
-                // Not logged in, render form normally
-            }
-        };
-
-        checkExistingSession();
-    }, [isMounted, profile, setProfile, router]);
 
     useEffect(() => {
         if (!lockoutUntil) return;
@@ -101,8 +76,9 @@ export default function LoginForm() {
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isLocked || isSubmitting) return;
+        if (isLocked || isSubmitting || loginInFlight.current) return;
 
+        loginInFlight.current = true;
         setIsSubmitting(true);
         setBannerError(null);
         setInputError(null);
@@ -142,13 +118,12 @@ export default function LoginForm() {
                 }
             }
         } finally {
+            loginInFlight.current = false;
             setIsSubmitting(false);
         }
     };
 
-    useEffect(() => {
-        setDisabled(!(email && password) || isLocked || isSubmitting);
-    }, [email, password, isLocked, isSubmitting]);
+    const disabled = !email.trim() || !password || isLocked || isSubmitting;
 
     return (
         <div className="w-[24vw] 3xl:w-[26vw]">
