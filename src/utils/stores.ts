@@ -82,16 +82,9 @@ export const membershipChoiceAtom = atomWithStorage<string>(
 );
 
 export interface SignupPaymentMethod {
-  paymentMethodType: "card" | "paypal";
-  cardholderName?: string;
-  brand?: string;
-  last4?: string;
-  expiryMonth?: string;
-  expiryYear?: string;
-  billingZip?: string;
+  paymentMethodType: "paypal";
   paypalEmail?: string;
   vaultTokenId?: string;
-  signupVaultTokenId?: string;
 }
 
 export const signupPaymentMethodAtom = atom<SignupPaymentMethod | null>(null);
@@ -156,6 +149,7 @@ export const nav4leftLinks = {
   dashboard: "dashboard",
   lessons: "lessons",
   games: "games",
+  playroom: "playroom",
   musicTools: "music-tools",
   planner: "planner",
   contactUs: "contact-us",

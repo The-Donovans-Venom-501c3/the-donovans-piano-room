@@ -238,4 +238,5 @@ export type WsInboundEvent =
       expiresAt: string | null;
     }
   | { type: "session.ended"; payload: { sessionId: string; endedAt?: string } }
+  | { type: "session.pong"; requestId: string; timestamp?: number }
   | { type: "pong"; payload?: unknown };

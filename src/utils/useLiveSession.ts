@@ -49,6 +49,23 @@ const DEFAULT_POLL_LIMITS = {
   optionMaxCodePoints: 150,
 };
 
+const PARTICIPANT_ACCESS_MESSAGE =
+  "Participant access is needed for live session.";
+
+function getLiveSessionErrorMessage(error: unknown): string {
+  if (
+    error instanceof ApiError &&
+    error.status === 403 &&
+    (error.code === "FORBIDDEN" ||
+      error.message.toLowerCase().includes("membership is required"))
+  ) {
+    return PARTICIPANT_ACCESS_MESSAGE;
+  }
+  return error instanceof Error
+    ? error.message
+    : "Unable to access the live session.";
+}
+
 function getCreateSessionErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) {
     return "Unable to create the live session. Please try again.";
@@ -67,9 +84,13 @@ function getCreateSessionErrorMessage(error: unknown): string {
       return "The configured live-session host could not be found. Please contact an administrator.";
     default:
       if (error.status === 400) return error.message;
-      if (error.status === 401) return "Your login has expired. Please sign in again.";
-      if (error.status === 403) return "Only the configured host can create a live session.";
-      return error.message || "Unable to create the live session. Please try again.";
+      if (error.status === 401)
+        return "Your login has expired. Please sign in again.";
+      if (error.status === 403)
+        return "Only the configured host can create a live session.";
+      return (
+        error.message || "Unable to create the live session. Please try again."
+      );
   }
 }
 
@@ -87,8 +108,13 @@ function buildTicketedWebSocketUrl(socket: LiveSessionSocketTicket): string {
   return url.toString();
 }
 
-export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOptions) {
-  const [currentSession, setCurrentSession] = useState<LiveSession | null>(null);
+export function useLiveSession({
+  currentUserId,
+  onReaction,
+}: UseLiveSessionOptions) {
+  const [currentSession, setCurrentSession] = useState<LiveSession | null>(
+    null,
+  );
   const [isLoadingSession, setIsLoadingSession] = useState(true);
 
   const [isJoined, setIsJoined] = useState(false);
@@ -100,8 +126,12 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
 
   const [config, setConfig] = useState<SessionJoinConfig | null>(null);
   const [chatMode, setChatMode] = useState<ChatMode>("enabled");
-  const [restriction, setRestriction] = useState<CurrentUserRestriction | null>(null);
-  const [activeRestrictions, setActiveRestrictions] = useState<ChatRestriction[]>([]);
+  const [restriction, setRestriction] = useState<CurrentUserRestriction | null>(
+    null,
+  );
+  const [activeRestrictions, setActiveRestrictions] = useState<
+    ChatRestriction[]
+  >([]);
 
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [activeParticipantCount, setActiveParticipantCount] = useState(0);
@@ -116,7 +146,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
   const [pollOperation, setPollOperation] = useState<PollOperation>("idle");
   const [pollError, setPollError] = useState<string | null>(null);
   const [isCreatingSession, setIsCreatingSession] = useState(false);
-  const [createSessionError, setCreateSessionError] = useState<string | null>(null);
+  const [createSessionError, setCreateSessionError] = useState<string | null>(
+    null,
+  );
   const [isSendingReaction, setIsSendingReaction] = useState(false);
   const [isReactionRateLimited, setIsReactionRateLimited] = useState(false);
   const [reactionError, setReactionError] = useState<string | null>(null);
@@ -136,38 +168,52 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
   const lastMessageCursorRef = useRef<string | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingSentRef = useRef(false);
-  const pendingChatRequestsRef = useRef<Map<string, PendingChatRequest>>(new Map());
+  const pendingChatRequestsRef = useRef<Map<string, PendingChatRequest>>(
+    new Map(),
+  );
   const pendingReactionRequestsRef = useRef<
     Map<string, PendingReactionRequest>
   >(new Map());
   const reactionCooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null
+    null,
   );
   const reactionCooldownUntilRef = useRef(0);
   const failedChatMessageRef = useRef<{
     text: string;
     clientMessageId: string;
   } | null>(null);
+  const heartbeatIntervalMsRef = useRef(20_000);
+  const sessionPingTimerRef = useRef<ReturnType<typeof setInterval> | null>(
+    null,
+  );
+  const lastPongAtRef = useRef(0);
+  const pendingPingRequestIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const intervalMs = config?.limits.heartbeatIntervalMs;
+    if (intervalMs && intervalMs > 0) {
+      heartbeatIntervalMsRef.current = intervalMs;
+    }
+  }, [config?.limits.heartbeatIntervalMs]);
 
   useEffect(() => {
     if (messages.length > 0) {
-      lastMessageCursorRef.current = messages[messages.length - 1].cursor ?? null;
+      lastMessageCursorRef.current =
+        messages[messages.length - 1].cursor ?? null;
     }
   }, [messages]);
 
   const applyPollSnapshot = useCallback((incoming: Poll) => {
     setActivePoll((current) => {
-      if (
-        current?.id === incoming.id &&
-        incoming.revision < current.revision
-      ) {
+      if (current?.id === incoming.id && incoming.revision < current.revision) {
         return current;
       }
 
       return {
         ...incoming,
         userVotedOptionId:
-          incoming.userVotedOptionId === undefined && current?.id === incoming.id
+          incoming.userVotedOptionId === undefined &&
+          current?.id === incoming.id
             ? current.userVotedOptionId
             : incoming.userVotedOptionId ?? null,
       };
@@ -185,11 +231,11 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
                 isDeleted: true,
                 deletedAt: deletedAt ?? message.deletedAt,
               }
-            : message
-        )
+            : message,
+        ),
       );
     },
-    []
+    [],
   );
 
   const refreshCurrentSession = useCallback(async () => {
@@ -200,7 +246,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
       setError(null);
       return session;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load session");
+      setError(getLiveSessionErrorMessage(err));
       return null;
     } finally {
       setIsLoadingSession(false);
@@ -226,7 +272,8 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
     };
     const interval = window.setInterval(refreshScheduledSession, 30_000);
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") void refreshScheduledSession();
+      if (document.visibilityState === "visible")
+        void refreshScheduledSession();
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
@@ -237,10 +284,59 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
     };
   }, [currentSession?.status, isJoined]);
 
+  const clearSessionHeartbeat = useCallback(() => {
+    if (sessionPingTimerRef.current) {
+      clearInterval(sessionPingTimerRef.current);
+      sessionPingTimerRef.current = null;
+    }
+    pendingPingRequestIdRef.current = null;
+  }, []);
+
+  const sendSessionPing = useCallback(() => {
+    const socket = wsRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+
+    const requestId = crypto.randomUUID();
+    pendingPingRequestIdRef.current = requestId;
+    socket.send(
+      JSON.stringify({
+        version: 1,
+        type: "session.ping",
+        requestId,
+      }),
+    );
+  }, []);
+
+  const startSessionHeartbeat = useCallback(() => {
+    clearSessionHeartbeat();
+    const intervalMs = heartbeatIntervalMsRef.current;
+    lastPongAtRef.current = Date.now();
+    sendSessionPing();
+
+    sessionPingTimerRef.current = setInterval(() => {
+      const socket = wsRef.current;
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        clearSessionHeartbeat();
+        return;
+      }
+
+      // If the server stops answering, close proactively so the normal
+      // reconnect path can establish a fresh socket instead of sitting on a
+      // dead connection until the backend's idle timeout fires.
+      if (Date.now() - lastPongAtRef.current > intervalMs * 2) {
+        socket.close(4000, "Session heartbeat timed out");
+        return;
+      }
+
+      sendSessionPing();
+    }, intervalMs);
+  }, [clearSessionHeartbeat, sendSessionPing]);
+
   const cleanupSocket = useCallback(() => {
     shouldReconnectRef.current = false;
     socketAttemptGenerationRef.current += 1;
     socketRoleRef.current = "participant";
+    clearSessionHeartbeat();
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     for (const pending of pendingChatRequestsRef.current.values()) {
       clearTimeout(pending.timeout);
@@ -266,18 +362,15 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
     const socket = wsRef.current;
     wsRef.current = null;
     socket?.close();
-  }, []);
+  }, [clearSessionHeartbeat]);
 
   const connectWebSocket = useCallback(
-    async (
-      sessionId: string,
-      initialSocket?: LiveSessionSocketTicket,
-    ) => {
+    async (sessionId: string, initialSocket?: LiveSessionSocketTicket) => {
       cleanupSocket();
       shouldReconnectRef.current = true;
       const attemptGeneration = socketAttemptGenerationRef.current;
       setConnectionState((prev) =>
-        prev === "reconnecting" ? "reconnecting" : "connecting"
+        prev === "reconnecting" ? "reconnecting" : "connecting",
       );
 
       let socket = initialSocket;
@@ -315,17 +408,13 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
             shouldReconnectRef.current = false;
             setConnectionState(err.status === 409 ? "ended" : "disconnected");
             setPresenceStatus("error");
-            setError(err.message);
+            setError(getLiveSessionErrorMessage(err));
             return;
           }
 
           setConnectionState("reconnecting");
           setPresenceStatus("reconnecting");
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to refresh the live-session connection",
-          );
+          setError(getLiveSessionErrorMessage(err));
           const delay = Math.min(
             1000 * 2 ** reconnectAttemptRef.current,
             15000,
@@ -353,7 +442,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
         setConnectionState("disconnected");
         setPresenceStatus("error");
         setError(
-          err instanceof Error ? err.message : "Invalid WebSocket configuration",
+          err instanceof Error
+            ? err.message
+            : "Invalid WebSocket configuration",
         );
         return;
       }
@@ -382,6 +473,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
         setConnectionState("connected");
         setError(null);
         setReactionError(null);
+        startSessionHeartbeat();
 
         if (wasReconnecting && lastMessageCursorRef.current) {
           try {
@@ -394,7 +486,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
             if (missed.items.length > 0) {
               setMessages((prev) => {
                 const existingIds = new Set(prev.map((m) => m.id));
-                const fresh = missed.items.filter((m) => !existingIds.has(m.id));
+                const fresh = missed.items.filter(
+                  (m) => !existingIds.has(m.id),
+                );
                 return [...prev, ...fresh];
               });
             }
@@ -416,7 +510,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
             case "session.ready":
               socketRoleRef.current = parsed.role;
               setChatMode(parsed.chatMode);
-              setRestriction(parsed.restriction.restricted ? parsed.restriction : null);
+              setRestriction(
+                parsed.restriction.restricted ? parsed.restriction : null,
+              );
               setConfig((previous) =>
                 previous
                   ? {
@@ -430,15 +526,21 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
                       },
                       allowedReactions: parsed.reactions.allowed,
                     }
-                  : previous
+                  : previous,
               );
               if (parsed.poll.current) {
                 applyPollSnapshot(normalizePoll(parsed.poll.current)!);
               } else {
                 setActivePoll((current) =>
-                  current?.isClosed ? current : null
+                  current?.isClosed ? current : null,
                 );
               }
+              break;
+
+            case "session.pong":
+            case "pong":
+              lastPongAtRef.current = Date.now();
+              pendingPingRequestIdRef.current = null;
               break;
 
             case "presence.snapshot":
@@ -453,7 +555,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
               const participant = normalizeParticipant(parsed.participant);
               setParticipants((current) => {
                 const existingIndex = current.findIndex(
-                  (item) => item.id === participant.id
+                  (item) => item.id === participant.id,
                 );
                 if (existingIndex === -1) return [...current, participant];
 
@@ -469,14 +571,18 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
             case "presence.left":
               hasLivePresenceRef.current = true;
               setParticipants((current) =>
-                current.filter((participant) => participant.id !== parsed.userId)
+                current.filter(
+                  (participant) => participant.id !== parsed.userId,
+                ),
               );
               setActiveParticipantCount(parsed.activeCount);
               setPresenceStatus("live");
               break;
 
             case "chat.ack": {
-              const pending = pendingChatRequestsRef.current.get(parsed.requestId);
+              const pending = pendingChatRequestsRef.current.get(
+                parsed.requestId,
+              );
               if (!pending) break;
 
               clearTimeout(pending.timeout);
@@ -509,7 +615,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
               };
 
               setMessages((prev) => {
-                if (prev.some((message) => message.id === normalizedMessage.id)) {
+                if (
+                  prev.some((message) => message.id === normalizedMessage.id)
+                ) {
                   return prev;
                 }
                 return [...prev, normalizedMessage];
@@ -520,13 +628,13 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
             case "error": {
               if (parsed.requestId) {
                 const pendingReaction = pendingReactionRequestsRef.current.get(
-                  parsed.requestId
+                  parsed.requestId,
                 );
                 if (pendingReaction) {
                   clearTimeout(pendingReaction.timeout);
                   pendingReactionRequestsRef.current.delete(parsed.requestId);
                   setIsSendingReaction(
-                    pendingReactionRequestsRef.current.size > 0
+                    pendingReactionRequestsRef.current.size > 0,
                   );
                   setReactionError(parsed.message);
 
@@ -536,10 +644,10 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
                         ? {
                             ...current,
                             allowedReactions: current.allowedReactions.filter(
-                              (emoji) => emoji !== pendingReaction.emoji
+                              (emoji) => emoji !== pendingReaction.emoji,
                             ),
                           }
-                        : current
+                        : current,
                     );
                   }
                   if (parsed.code === "SESSION_NOT_LIVE") {
@@ -552,13 +660,17 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
                               canReact: false,
                             },
                           }
-                        : current
+                        : current,
                     );
                   }
 
                   if (parsed.code === "REACTION_RATE_LIMITED") {
-                    const retryAfterMs = Math.max(parsed.retryAfterMs ?? 3000, 0);
-                    reactionCooldownUntilRef.current = Date.now() + retryAfterMs;
+                    const retryAfterMs = Math.max(
+                      parsed.retryAfterMs ?? 3000,
+                      0,
+                    );
+                    reactionCooldownUntilRef.current =
+                      Date.now() + retryAfterMs;
                     setIsReactionRateLimited(true);
                     if (reactionCooldownTimerRef.current) {
                       clearTimeout(reactionCooldownTimerRef.current);
@@ -577,7 +689,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
               setError(parsed.message);
               if (!parsed.requestId) break;
 
-              const pending = pendingChatRequestsRef.current.get(parsed.requestId);
+              const pending = pendingChatRequestsRef.current.get(
+                parsed.requestId,
+              );
               if (!pending) break;
 
               clearTimeout(pending.timeout);
@@ -598,19 +712,22 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
             case "session.chat_mode":
               setChatMode(parsed.chatMode);
               setCurrentSession((current) =>
-                current ? { ...current, chatMode: parsed.chatMode } : current
+                current ? { ...current, chatMode: parsed.chatMode } : current,
               );
               setConfig((current) =>
                 current
                   ? {
                       ...current,
-                      session: { ...current.session, chatMode: parsed.chatMode },
+                      session: {
+                        ...current.session,
+                        chatMode: parsed.chatMode,
+                      },
                       permissions: {
                         ...current.permissions,
                         canChat: parsed.chatMode === "enabled",
                       },
                     }
-                  : current
+                  : current,
               );
               break;
 
@@ -641,14 +758,12 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
 
             case "reaction.ack": {
               const pending = pendingReactionRequestsRef.current.get(
-                parsed.requestId
+                parsed.requestId,
               );
               if (!pending) break;
               clearTimeout(pending.timeout);
               pendingReactionRequestsRef.current.delete(parsed.requestId);
-              setIsSendingReaction(
-                pendingReactionRequestsRef.current.size > 0
-              );
+              setIsSendingReaction(pendingReactionRequestsRef.current.size > 0);
               setReactionError(null);
               break;
             }
@@ -679,7 +794,10 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
               if (socketRoleRef.current !== "host") break;
 
               const results = new Map(
-                parsed.results.map((result) => [result.optionId, result.voteCount])
+                parsed.results.map((result) => [
+                  result.optionId,
+                  result.voteCount,
+                ]),
               );
               setActivePoll((current) => {
                 if (!current || current.id !== parsed.pollId) return current;
@@ -709,7 +827,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
                       restricted: true,
                       expiresAt: parsed.expiresAt,
                     }
-                  : null
+                  : null,
               );
               setConfig((current) =>
                 current
@@ -722,7 +840,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
                           current.session.chatMode === "enabled",
                       },
                     }
-                  : current
+                  : current,
               );
               break;
 
@@ -743,10 +861,14 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
               }
               reactionCooldownUntilRef.current = 0;
               setIsReactionRateLimited(false);
-              setReactionError("Reactions are unavailable because the session ended.");
-              setActivePoll((prev) => (prev ? { ...prev, isClosed: true } : null));
+              setReactionError(
+                "Reactions are unavailable because the session ended.",
+              );
+              setActivePoll((prev) =>
+                prev ? { ...prev, isClosed: true } : null,
+              );
               setCurrentSession((prev) =>
-                prev ? { ...prev, status: "ended" } : null
+                prev ? { ...prev, status: "ended" } : null,
               );
               ws.close();
               break;
@@ -759,6 +881,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
       ws.onclose = () => {
         if (wsRef.current !== ws) return;
         wsRef.current = null;
+        clearSessionHeartbeat();
         if (!shouldReconnectRef.current) return;
 
         for (const pending of pendingReactionRequestsRef.current.values()) {
@@ -778,11 +901,19 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
       ws.onerror = () => {
         if (wsRef.current !== ws) return;
         setPresenceStatus((current) =>
-          current === "live" ? "reconnecting" : current
+          current === "live" ? "reconnecting" : current,
         );
       };
     },
-    [applyPollSnapshot, cleanupSocket, currentUserId, markMessageDeleted, onReaction]
+    [
+      applyPollSnapshot,
+      cleanupSocket,
+      clearSessionHeartbeat,
+      currentUserId,
+      markMessageDeleted,
+      onReaction,
+      startSessionHeartbeat,
+    ],
   );
 
   const joinSession = useCallback(
@@ -821,7 +952,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
           setError(
             historyResult.reason instanceof Error
               ? historyResult.reason.message
-              : "Unable to load chat history"
+              : "Unable to load chat history",
           );
         }
 
@@ -833,17 +964,16 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
         } else if (!hasLivePresenceRef.current) {
           setPresenceStatus("error");
         }
-
       } catch (err) {
         cleanupSocket();
         setIsJoined(false);
         setPresenceStatus("error");
-        setError(err instanceof Error ? err.message : "Unable to join session");
+        setError(getLiveSessionErrorMessage(err));
       } finally {
         setIsJoining(false);
       }
     },
-    [cleanupSocket, connectWebSocket]
+    [cleanupSocket, connectWebSocket],
   );
 
   useEffect(() => {
@@ -860,7 +990,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load chat restrictions"
+              : "Unable to load chat restrictions",
           );
         }
       });
@@ -893,7 +1023,8 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
   }, [cleanupSocket]);
 
   const loadOlderMessages = useCallback(async () => {
-    if (!currentSession || !nextCursor || isLoadingOlder || !hasMoreMessages) return;
+    if (!currentSession || !nextCursor || isLoadingOlder || !hasMoreMessages)
+      return;
     setIsLoadingOlder(true);
     try {
       const page = await liveSessionApi.getMessages(currentSession.id, {
@@ -922,7 +1053,11 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
         return Promise.resolve(false);
       }
 
-      if (chatMode !== "enabled" || restriction || !config?.permissions.canChat) {
+      if (
+        chatMode !== "enabled" ||
+        restriction ||
+        !config?.permissions.canChat
+      ) {
         setError("You cannot send messages in the current chat state.");
         return Promise.resolve(false);
       }
@@ -972,7 +1107,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
               requestId,
               clientMessageId,
               text: trimmed,
-            })
+            }),
           );
         } catch {
           clearTimeout(timeout);
@@ -991,13 +1126,13 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
             version: 1,
             type: "typing.stop",
             requestId: crypto.randomUUID(),
-          })
+          }),
         );
       }
 
       return result;
     },
-    [chatMode, config, restriction]
+    [chatMode, config, restriction],
   );
 
   const notifyTyping = useCallback(() => {
@@ -1010,20 +1145,23 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
           version: 1,
           type: "typing.start",
           requestId: crypto.randomUUID(),
-        })
+        }),
       );
     }
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
-      if (wsRef.current?.readyState === WebSocket.OPEN && isTypingSentRef.current) {
+      if (
+        wsRef.current?.readyState === WebSocket.OPEN &&
+        isTypingSentRef.current
+      ) {
         isTypingSentRef.current = false;
         wsRef.current.send(
           JSON.stringify({
             version: 1,
             type: "typing.stop",
             requestId: crypto.randomUUID(),
-          })
+          }),
         );
       }
     }, 3000);
@@ -1079,7 +1217,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
         return false;
       }
     },
-    [config]
+    [config],
   );
 
   const createPoll = async (question: string, options: string[]) => {
@@ -1101,7 +1239,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
           err.code === "POLL_SNAPSHOT_UNAVAILABLE")
       ) {
         try {
-          const current = await liveSessionApi.getCurrentPoll(currentSession.id);
+          const current = await liveSessionApi.getCurrentPoll(
+            currentSession.id,
+          );
           if (current) {
             applyPollSnapshot(current);
             if (err.code === "POLL_SNAPSHOT_UNAVAILABLE") {
@@ -1113,7 +1253,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
           // Preserve the original action error.
         }
       }
-      setPollError(err instanceof Error ? err.message : "Unable to launch poll");
+      setPollError(
+        err instanceof Error ? err.message : "Unable to launch poll",
+      );
       return false;
     } finally {
       pollOperationRef.current = "idle";
@@ -1139,14 +1281,14 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
       const updated = await liveSessionApi.votePoll(
         currentSession.id,
         activePoll.id,
-        optionId
+        optionId,
       );
       applyPollSnapshot(updated);
       return true;
     } catch (err) {
       if (err instanceof ApiError && err.code === "POLL_CLOSED") {
         setActivePoll((current) =>
-          current ? { ...current, isClosed: true } : current
+          current ? { ...current, isClosed: true } : current,
         );
       } else if (
         err instanceof ApiError &&
@@ -1154,13 +1296,17 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
           err.code === "POLL_OPTION_NOT_FOUND")
       ) {
         try {
-          const current = await liveSessionApi.getCurrentPoll(currentSession.id);
+          const current = await liveSessionApi.getCurrentPoll(
+            currentSession.id,
+          );
           if (current) applyPollSnapshot(current);
         } catch {
           // Preserve the original action error.
         }
       }
-      setPollError(err instanceof Error ? err.message : "Unable to submit vote");
+      setPollError(
+        err instanceof Error ? err.message : "Unable to submit vote",
+      );
       return false;
     } finally {
       pollOperationRef.current = "idle";
@@ -1184,7 +1330,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
     try {
       const closed = await liveSessionApi.closePoll(
         currentSession.id,
-        activePoll.id
+        activePoll.id,
       );
       applyPollSnapshot(closed);
       return true;
@@ -1205,7 +1351,10 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
   const changeChatMode = async (mode: ChatMode) => {
     if (!currentSession) return;
     try {
-      const session = await liveSessionApi.updateChatMode(currentSession.id, mode);
+      const session = await liveSessionApi.updateChatMode(
+        currentSession.id,
+        mode,
+      );
       setCurrentSession(session);
       setChatMode(session.chatMode);
       setConfig((current) =>
@@ -1218,11 +1367,13 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
                 canChat: session.chatMode === "enabled",
               },
             }
-          : current
+          : current,
       );
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to change chat mode");
+      setError(
+        err instanceof Error ? err.message : "Unable to change chat mode",
+      );
     }
   };
 
@@ -1231,7 +1382,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
     try {
       const deleted = await liveSessionApi.deleteMessage(
         currentSession.id,
-        messageId
+        messageId,
       );
       markMessageDeleted(deleted.messageId, deleted.deletedAt);
       setError(null);
@@ -1245,7 +1396,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
     try {
       const restriction = await liveSessionApi.restrictUser(
         currentSession.id,
-        userId
+        userId,
       );
       setActiveRestrictions((prev) => [
         ...prev.filter((item) => item.userId !== userId),
@@ -1253,7 +1404,9 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
       ]);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to mute participant");
+      setError(
+        err instanceof Error ? err.message : "Unable to mute participant",
+      );
     }
   };
 
@@ -1262,15 +1415,19 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
     try {
       await liveSessionApi.unrestrictUser(currentSession.id, userId);
       setActiveRestrictions((prev) =>
-        prev.filter((restriction) => restriction.userId !== userId)
+        prev.filter((restriction) => restriction.userId !== userId),
       );
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to unmute participant");
+      setError(
+        err instanceof Error ? err.message : "Unable to unmute participant",
+      );
     }
   };
 
-  const registerHostSession = async (title: string): Promise<LiveSession | null> => {
+  const registerHostSession = async (
+    title: string,
+  ): Promise<LiveSession | null> => {
     if (isCreatingSessionRef.current) return null;
 
     isCreatingSessionRef.current = true;
@@ -1324,7 +1481,7 @@ export function useLiveSession({ currentUserId, onReaction }: UseLiveSessionOpti
                 canChat: synced.chatMode === "enabled" && !restriction,
               },
             }
-          : current
+          : current,
       );
       setError(null);
     } catch (err) {

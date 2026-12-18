@@ -5,6 +5,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import MobileWarningPopup from "@/components/atoms/MobileWarningPopup";
 import ScholarshipBanner from "@/components/atoms/ScholarshipBanner";
+import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 
 const mountainsOfChristmas = Mountains_of_Christmas({
   weight: ["400", "700"],
@@ -29,13 +30,18 @@ export default function RootLayout({
         {/* Loaded here rather than with @import in globals.css: Next bundles next/font's
             @font-face rules ahead of globals.css, and browsers ignore an @import after them */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Roboto:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Roboto:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700&display=swap"
         />
       </head>
       <body className="pt-[var(--banners-h)]">
+        <GoogleAnalytics />
         <Providers>
           <div className="fixed top-0 left-0 z-[60] w-full">
             <ScholarshipBanner />

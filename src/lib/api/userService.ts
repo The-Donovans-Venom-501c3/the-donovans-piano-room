@@ -1,28 +1,30 @@
-import { UserUpdateData } from "@/interfaces/profileInterface"
-import exp from "constants"
+import { profileInterface, UserUpdateData } from "@/interfaces/profileInterface";
+import { apiRequest } from "./api";
 
-export const getUser = async () =>{
-    try{
-        const response = await fetch('/api/user/', {
-            method: "GET", 
-            credentials: 'include'
-        })
-        const data = await response.json()
-        return {data, ok: response.ok}
-    }catch(err){
-        return {ok:false}
+export const getUser = async (): Promise<{
+    data: profileInterface | null;
+    ok: boolean;
+}> => {
+    try {
+        const data = await apiRequest<profileInterface>("/user/", {
+            cache: "no-store",
+        });
+        return { data, ok: true };
+    } catch {
+        return { data: null, ok: false };
     }
-    
-}
+};
 
-export const updateUser = async (userData: UserUpdateData) => {
-    const response = await fetch('/api/user/', {
-        method: "PUT", 
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(userData)
-    })
-    const data = await response.json()
-    return {data, ok: response.ok}
-}
+export const updateUser = async (
+    userData: UserUpdateData
+): Promise<{ data: { message?: string } | null; ok: boolean }> => {
+    try {
+        const data = await apiRequest<{ message?: string }>("/user/", {
+            method: "PUT",
+            body: JSON.stringify(userData),
+        });
+        return { data, ok: true };
+    } catch {
+        return { data: null, ok: false };
+    }
+};
