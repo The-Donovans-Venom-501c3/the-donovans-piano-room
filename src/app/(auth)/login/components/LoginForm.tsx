@@ -10,7 +10,6 @@ import { login } from "@/lib/api/authService";
 import { getUser } from "@/lib/api/userService";
 import { useAtom, useSetAtom } from "jotai";
 import { profileAtom, lockoutUntilAtom, failedAttemptsAtom } from "@/utils/stores";
-import { useRouter } from "next/navigation";
 
 export default function LoginForm() {
     const setProfile = useSetAtom(profileAtom);
@@ -26,8 +25,6 @@ export default function LoginForm() {
     const [now, setNow] = useState<number>(Date.now());
     const [isSubmitting, setIsSubmitting] = useState(false);
     const loginInFlight = useRef(false);
-
-    const router = useRouter();
 
     useEffect(() => {
         setIsMounted(true);
@@ -98,8 +95,11 @@ export default function LoginForm() {
                 if (userFetched) {
                     setFailedAttempts(0);
                     setLockoutUntil(null);
-                    // 💡 Replace /login in history stack so hitting Back doesn't return to login
-                    router.replace("/dashboard");
+                    // A full page load, not `router.replace`, so the client router cache
+                    // is thrown away. Links prefetched while logged out (like the navbar's
+                    // /games) cached a redirect to /login, and would otherwise reuse it.
+                    // `replace` also keeps /login out of history, so Back doesn't return here.
+                    window.location.replace("/dashboard");
                 } else {
                     setBannerError("Cannot get Profile information");
                 }
