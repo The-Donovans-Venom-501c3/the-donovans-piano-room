@@ -38,11 +38,11 @@ export default function AccountAndSettingsNav({currentPage}: {currentPage: strin
           </p>
         </Link>
         {/* <Link href="#" className="pointer-events-none not-allowed opacity-50"> */}
-        <Link href="/account/time-spent">
+        {/* <Link href="/account/time-spent">
           <p className="text-primary-gray text-xl 3xl:text-2xl 4xl:text-3xl py-[.5vh] px-[1vw] rounded-xl"
           style={currentPage === settingsNavigation.timeSpent ? {background: "#D8BCFD", fontWeight: "600", color: "#6F219E"} : {}}
           >Time spent</p>
-        </Link>
+        </Link> */}
     </div>
   )
 }

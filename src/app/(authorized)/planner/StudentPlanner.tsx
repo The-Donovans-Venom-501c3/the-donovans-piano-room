@@ -1,5 +1,4 @@
 "use client";
-
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "jotai";
 import { apiRequest } from "@/lib/api/api";
@@ -94,6 +93,7 @@ const LEGEND_ITEMS: Array<{ label: SessionCategory; dotColor: string }> = [
 ];
 
 const ADDED_SESSIONS_STORAGE_KEY = "student_planner_added_session_ids_v1";
+const FAVORITE_SESSIONS_STORAGE_KEY = "student_planner_favorite_session_ids_v1";
 
 function toIsoDate(d: Date) {
   const y = d.getFullYear();
@@ -184,7 +184,6 @@ function buildFallbackSessions(
   const fmtDate = (day: number) => `${day} ${monthName} ${y}`;
   const fmtIso = (day: number) =>
     `${y}-${String(mIdx + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
   const raw: PlannerSession[] = [
     {
       id: `sess-${y}-${mIdx + 1}-14-a`,
@@ -302,7 +301,6 @@ function buildFallbackSessions(
       isAdded: false,
     },
   ];
-
   return raw.map((s) => ({
     ...s,
     isAdded: addedIds.has(s.id) ? true : s.isAdded,
@@ -317,7 +315,6 @@ function buildFallbackReminders(cursorDate: Date): PlannerReminderItem[] {
   );
   const makeIso = (day: number) =>
     new Date(y, mIdx, day, 9, 0, 0).toISOString();
-
   return [
     {
       id: "rem-1",
@@ -374,23 +371,19 @@ function mapApiEventToSession(
     month: "long",
     year: "numeric",
   });
-
   const timeRange = ev.allDay
     ? "All day"
     : `${timeFormatter.format(start)} - ${timeFormatter.format(end)}`;
-
   const dotColor =
     ev.color ||
     LEGEND_ITEMS.find((item) => item.label === category)?.dotColor ||
     "#5B2C83";
-
   const chipClass =
     category === "Unit/Lesson"
       ? "bg-[#EFE3FC] text-[#532E82] border-[#D9C3F7]"
       : category === "Project"
         ? "bg-[#DCF0DA] text-[#2D5A2C] border-[#BBE0B7]"
         : "bg-[#F5ECFF] text-[#4C2A7A] border-[#E2D0F8]";
-
   return {
     id: ev.id,
     title: ev.title,
@@ -424,7 +417,6 @@ function mapApiEventToSession(
 export default function StudentPlanner() {
   const profile = useAtomValue(profileAtom);
   const [todayIso, setTodayIso] = useState<string>(() => toIsoDate(new Date()));
-
   const [view, setView] = useState<StudentCalendarView>("month");
   const [cursorDate, setCursorDate] = useState<Date>(() => new Date());
   const [selectedIsoDate, setSelectedIsoDate] = useState<string>(() =>
@@ -442,11 +434,19 @@ export default function StudentPlanner() {
       return new Set();
     }
   });
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(FAVORITE_SESSIONS_STORAGE_KEY);
+      const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [loading, setLoading] = useState<boolean>(true);
   const [activeDrawerSessionId, setActiveDrawerSessionId] = useState<
     string | null
   >(null);
-
   const [reminderModalOpen, setReminderModalOpen] = useState<boolean>(false);
   const [editingReminder, setEditingReminder] =
     useState<PlannerReminderItem | null>(null);
@@ -494,7 +494,6 @@ export default function StudentPlanner() {
           { cache: "no-store" }
         ),
       ]);
-
       const dateFormatter = new Intl.DateTimeFormat(undefined, {
         month: "long",
         day: "numeric",
@@ -504,13 +503,11 @@ export default function StudentPlanner() {
         hour: "numeric",
         minute: "2-digit",
       });
-
       setSessions(
         (Array.isArray(eventRows) ? eventRows : []).map((ev) =>
           mapApiEventToSession(ev, addedIds)
         )
       );
-
       const mappedReminders: PlannerReminderItem[] = (
         Array.isArray(reminderRows) ? reminderRows : []
       ).map((rem) => {
@@ -544,9 +541,25 @@ export default function StudentPlanner() {
     void loadCalendarData();
   }, [loadCalendarData]);
 
+  const toggleFavorite = (sessionId: string) => {
+    setFavoriteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(sessionId)) next.delete(sessionId);
+      else next.add(sessionId);
+      try {
+        localStorage.setItem(
+          FAVORITE_SESSIONS_STORAGE_KEY,
+          JSON.stringify([...next])
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const toggleAdded = async (session: PlannerSession) => {
     const nextAdded = !session.isAdded;
-
     setAddedIds((prev) => {
       const next = new Set(prev);
       if (nextAdded) next.add(session.id);
@@ -561,11 +574,9 @@ export default function StudentPlanner() {
       }
       return next;
     });
-
     setSessions((prev) =>
       prev.map((s) => (s.id === session.id ? { ...s, isAdded: nextAdded } : s))
     );
-
     try {
       if (nextAdded) {
         const created = await calendarApiRequest<ApiCalendarEvent>("/events", {
@@ -615,7 +626,6 @@ export default function StudentPlanner() {
     e.preventDefault();
     if (!remTitle.trim()) return;
     setSavingReminder(true);
-
     const remindDate = new Date(`${remDateIso}T09:00:00`);
     const dateLabel = new Intl.DateTimeFormat(undefined, {
       month: "long",
@@ -627,7 +637,6 @@ export default function StudentPlanner() {
       hoursBefore: remHoursBefore,
       minutesBefore: remMinutesBefore,
     });
-
     const payload = {
       scope: "user" as ApiCalendarScope,
       eventId: editingReminder?.eventId ?? null,
@@ -639,7 +648,6 @@ export default function StudentPlanner() {
       remindAt: remindDate.toISOString(),
       color: "#7E57C2",
     };
-
     try {
       if (editingReminder) {
         const updated = await calendarApiRequest<ApiCalendarReminder>(
@@ -837,8 +845,9 @@ export default function StudentPlanner() {
     [sessions, activeDrawerSessionId]
   );
 
-  const dayHours = Array.from({ length: 11 }, (_, i) => i);
-  const weekHours = Array.from({ length: 7 }, (_, i) => i + 9);
+  const dayHours = Array.from({ length: 24 }, (_, i) => i);
+  const weekHours = Array.from({ length: 24 }, (_, i) => i);
+
   const todayParts = useMemo(() => {
     const [y, m, d] = todayIso.split("-").map(Number);
     return { year: y, monthIndex: (m || 1) - 1, day: d };
@@ -856,57 +865,80 @@ export default function StudentPlanner() {
             day: "numeric",
           })}
         </h4>
-
         {selectedDaySessions.length === 0 ? (
           <p className="text-sm text-[#7B6049]">
             No scheduled classes or events on this date.
           </p>
         ) : (
           <div className="divide-y divide-[#EAD8C0]">
-            {selectedDaySessions.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
-              >
-                <button
-                  type="button"
-                  onClick={() => setActiveDrawerSessionId(item.id)}
-                  className="text-left"
+            {selectedDaySessions.map((item) => {
+              const isFavorite = favoriteIds.has(item.id);
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                 >
+                  <button
+                    type="button"
+                    onClick={() => setActiveDrawerSessionId(item.id)}
+                    className="text-left"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: item.dotColor }}
+                      />
+                      <span className="text-base font-semibold text-[#4A2511] hover:underline">
+                        {item.title}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-[#7B6049]">
+                      ◎ {item.locationLabel}
+                    </p>
+                    <p className="mt-0.5 text-sm text-[#7B6049]">
+                      ◷ {item.timeRange}
+                    </p>
+                  </button>
                   <div className="flex items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: item.dotColor }}
-                    />
-                    <span className="text-base font-semibold text-[#4A2511] hover:underline">
-                      {item.title}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm text-[#7B6049]">
-                    ◎ {item.locationLabel}
-                  </p>
-                  <p className="mt-0.5 text-sm text-[#7B6049]">
-                    ◷ {item.timeRange}
-                  </p>
-                </button>
+                    {/* Add button commented out for now
+                    <button
+                      type="button"
+                      onClick={() => void toggleAdded(item)}
+                      className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                        item.isAdded
+                          ? "bg-[#E7D8FA] text-[#5B2C83]"
+                          : "bg-[#5B2C83] text-white hover:bg-[#49216A]"
+                      }`}
+                    >
+                      {item.isAdded ? "Added" : "Add"}
+                    </button>
+                    */}
 
-                <button
-                  type="button"
-                  onClick={() => void toggleAdded(item)}
-                  className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-                    item.isAdded
-                      ? "bg-[#E7D8FA] text-[#5B2C83]"
-                      : "bg-[#5B2C83] text-white hover:bg-[#49216A]"
-                  }`}
-                >
-                  {item.isAdded ? "Added" : "Add"}
-                </button>
-              </div>
-            ))}
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(item.id)}
+                      aria-label={
+                        isFavorite
+                          ? "Remove from favorites"
+                          : "Add to favorites"
+                      }
+                      aria-pressed={isFavorite}
+                      title={isFavorite ? "Favorited" : "Mark as favorite"}
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-lg transition ${
+                        isFavorite
+                          ? "border-[#E11D48] bg-[#FFE4EC] text-[#E11D48]"
+                          : "border-[#EAD9C3] bg-white text-[#8C6849] hover:border-[#5B2C83] hover:text-[#5B2C83]"
+                      }`}
+                    >
+                      {isFavorite ? "♥" : "♡"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
-
       <div className="rounded-2xl border border-[#F0E2CF] bg-white p-4">
         <p className="mb-2.5 text-sm font-semibold text-[#4A2511]">Legend</p>
         <div className="grid grid-cols-2 gap-2.5 text-sm text-[#6E533E]">
@@ -935,7 +967,6 @@ export default function StudentPlanner() {
             Welcome Back, {studentName}
           </h1>
         </div>
-
         <div className="flex items-center gap-2.5 text-sm text-[#6E533E]">
           <span>Viewing as</span>
           <span className="inline-flex items-center gap-2 rounded-full border border-[#EAD9C3] bg-white px-4 py-1.5 text-sm font-medium text-[#4A2511] shadow-2xs">
@@ -969,7 +1000,6 @@ export default function StudentPlanner() {
               {headingLabel}
             </h3>
           </div>
-
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5">
               <button
@@ -1001,7 +1031,6 @@ export default function StudentPlanner() {
                 &gt;
               </button>
             </div>
-
             <div className="inline-flex rounded-full bg-[#F5E6D3] p-1">
               {(["day", "week", "month", "year"] as StudentCalendarView[]).map(
                 (mode) => (
@@ -1053,6 +1082,9 @@ export default function StudentPlanner() {
                                 onClick={() => setActiveDrawerSessionId(item.id)}
                                 className="rounded-xl border border-[#D9C3F7] bg-[#EFE3FC] px-3 py-1.5 text-left text-xs font-semibold text-[#4C2A7A] shadow-2xs hover:bg-[#E5D3FA]"
                               >
+                                {favoriteIds.has(item.id) && (
+                                  <span className="mr-1 text-[#E11D48]">♥</span>
+                                )}
                                 {item.title} · {item.timeRange}
                               </button>
                             ))}
@@ -1062,7 +1094,6 @@ export default function StudentPlanner() {
                     })}
                   </div>
                 </div>
-
                 {renderSelectedDaySidebar()}
               </div>
             )}
@@ -1097,8 +1128,7 @@ export default function StudentPlanner() {
                       );
                     })}
                   </div>
-
-                  <div className="divide-y divide-[#EFE3D2]">
+                  <div className="max-h-[540px] divide-y divide-[#EFE3D2] overflow-y-auto">
                     {weekHours.map((hr) => (
                       <div key={hr} className="grid min-h-[76px] grid-cols-8">
                         <div className="border-r border-[#EFE3D2] px-2.5 pt-2 text-xs font-medium text-[#8C6E54]">
@@ -1129,6 +1159,11 @@ export default function StudentPlanner() {
                                   }`}
                                 >
                                   <div className="font-semibold leading-tight">
+                                    {favoriteIds.has(item.id) && (
+                                      <span className="mr-1 text-[#E11D48]">
+                                        ♥
+                                      </span>
+                                    )}
                                     {item.title}: {item.locationLabel}
                                   </div>
                                   <div className="mt-1 text-xs opacity-80">
@@ -1158,13 +1193,11 @@ export default function StudentPlanner() {
                       )
                     )}
                   </div>
-
                   <div className="grid grid-cols-7 gap-2">
                     {monthCells.map((cell) => {
                       const isSelected = cell.iso === selectedIsoDate;
                       const isToday = cell.iso === todayIso;
                       const daySessions = sessionsByIso.get(cell.iso) ?? [];
-
                       return (
                         <button
                           key={cell.iso}
@@ -1175,7 +1208,7 @@ export default function StudentPlanner() {
                               setPopoverIsoDate(cell.iso);
                             }
                           }}
-                          className={`relative flex h-20 flex-col justify-between rounded-lg border p-2 text-left transition ${
+                          className={`relative flex min-h-20 flex-col justify-between rounded-lg border p-2 text-left transition ${
                             isToday
                               ? "border-[#A67BF0] bg-[#B78CF3] font-semibold text-white"
                               : isSelected
@@ -1187,14 +1220,38 @@ export default function StudentPlanner() {
                         >
                           <span className="text-sm">{cell.dayNumber}</span>
                           {daySessions.length > 0 && (
-                            <span className="flex items-center justify-end gap-1">
-                              {daySessions.slice(0, 3).map((s) => (
-                                <span
-                                  key={s.id}
-                                  className="h-2 w-2 rounded-full"
-                                  style={{ backgroundColor: s.dotColor }}
-                                />
-                              ))}
+                            <span className="flex flex-col items-end gap-0.5">
+                              {daySessions.slice(0, 4).map((s) => {
+                                const isFav = favoriteIds.has(s.id);
+                                return (
+                                  <span
+                                    key={s.id}
+                                    className="inline-flex items-center justify-end gap-1"
+                                  >
+                                    {isFav ? (
+                                      <span
+                                        className={`text-[10px] leading-none ${
+                                          isToday
+                                            ? "text-[#FFE4EC]"
+                                            : "text-[#E11D48]"
+                                        }`}
+                                        title={`${s.title} (Favorited)`}
+                                      >
+                                        ♥
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className="w-[10px]"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    <span
+                                      className="h-2 w-2 shrink-0 rounded-full"
+                                      style={{ backgroundColor: s.dotColor }}
+                                    />
+                                  </span>
+                                );
+                              })}
                             </span>
                           )}
                         </button>
@@ -1202,7 +1259,6 @@ export default function StudentPlanner() {
                     })}
                   </div>
                 </div>
-
                 {renderSelectedDaySidebar()}
               </div>
             )}
@@ -1221,7 +1277,6 @@ export default function StudentPlanner() {
                   const isCurrentMonth =
                     cursorDate.getFullYear() === todayParts.year &&
                     mIdx === todayParts.monthIndex;
-
                   return (
                     <div
                       key={mName}
@@ -1249,7 +1304,6 @@ export default function StudentPlanner() {
                           const hasEvents = (sessionsByIso.get(iso) ?? [])
                             .length > 0;
                           const isToday = iso === todayIso;
-
                           return (
                             <button
                               key={iso}
@@ -1308,7 +1362,6 @@ export default function StudentPlanner() {
                   ✕
                 </button>
               </div>
-
               <div className="space-y-1.5">
                 {popoverSessions.map((s) => (
                   <button
@@ -1320,6 +1373,9 @@ export default function StudentPlanner() {
                     }}
                     className={`block w-full rounded-md border px-2.5 py-1.5 text-left text-xs font-medium ${s.chipClass}`}
                   >
+                    {favoriteIds.has(s.id) && (
+                      <span className="mr-1 text-[#E11D48]">♥</span>
+                    )}
                     {s.tagLabel}
                   </button>
                 ))}
@@ -1355,7 +1411,6 @@ export default function StudentPlanner() {
             </button>
           </div>
         </div>
-
         {reminders.length === 0 ? (
           <div className="rounded-2xl border border-[#F3E5D2] bg-[#FFFDF9] p-4 text-sm text-[#7B6049]">
             No reminders scheduled for this period.
@@ -1406,7 +1461,6 @@ export default function StudentPlanner() {
                 ✕
               </button>
             </div>
-
             <div className="space-y-3.5 text-sm">
               <div>
                 <label className="block text-xs font-semibold tracking-wider text-[#8C6849] uppercase">
@@ -1421,7 +1475,6 @@ export default function StudentPlanner() {
                   className="mt-1 w-full rounded-xl border border-[#E5D5C0] bg-white px-3.5 py-2 text-[#4A2511] focus:border-[#5B2C83] focus:outline-none"
                 />
               </div>
-
               <div>
                 <label className="block text-xs font-semibold tracking-wider text-[#8C6849] uppercase">
                   Date
@@ -1434,7 +1487,6 @@ export default function StudentPlanner() {
                   className="mt-1 w-full rounded-xl border border-[#E5D5C0] bg-white px-3.5 py-2 text-[#4A2511] focus:border-[#5B2C83] focus:outline-none"
                 />
               </div>
-
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#8C6849]">
@@ -1473,7 +1525,6 @@ export default function StudentPlanner() {
                   />
                 </div>
               </div>
-
               <div>
                 <label className="block text-xs font-semibold tracking-wider text-[#8C6849] uppercase">
                   Notes
@@ -1487,7 +1538,6 @@ export default function StudentPlanner() {
                 />
               </div>
             </div>
-
             <div className="mt-5 flex justify-end gap-2.5">
               <button
                 type="button"
@@ -1531,17 +1581,16 @@ export default function StudentPlanner() {
                   ✕
                 </button>
               </div>
-
               <h4 className="text-2xl font-bold text-[#4A2511]">
                 {activeDrawerSession.title}
               </h4>
-
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#6E533E]">
                 <span>◎ {activeDrawerSession.locationLabel}</span>
                 <span>◷ {activeDrawerSession.timeRange}</span>
                 <span>▦ {activeDrawerSession.dateLabel}</span>
               </div>
 
+              {/* Add button commented out for now
               <button
                 type="button"
                 onClick={() => void toggleAdded(activeDrawerSession)}
@@ -1555,10 +1604,31 @@ export default function StudentPlanner() {
                   ? "Added - Remove from Calendar"
                   : "Add to Calendar"}
               </button>
+              */}
 
-              <p className="mt-2 text-center text-xs text-[#7B6049]">
-                Added events will show on your Dashboard Calendar
-              </p>
+              {(() => {
+                const isFav = favoriteIds.has(activeDrawerSession.id);
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(activeDrawerSession.id)}
+                      className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold transition ${
+                        isFav
+                          ? "border border-[#E11D48] bg-[#FFE4EC] text-[#E11D48] hover:bg-[#FFD1DF]"
+                          : "bg-[#5B2C83] text-white hover:bg-[#482068]"
+                      }`}
+                    >
+                      <span>{isFav ? "♥" : "♡"}</span>
+                      <span>{isFav ? "Favorited" : "Mark as Favorite"}</span>
+                    </button>
+                    <p className="mt-2 text-center text-xs text-[#7B6049]">
+                      Favorited events are highlighted with a heart on your
+                      Planner Calendar
+                    </p>
+                  </>
+                );
+              })()}
             </div>
 
             <div className="mt-4 space-y-3 text-sm">
@@ -1570,7 +1640,6 @@ export default function StudentPlanner() {
                   {activeDrawerSession.about}
                 </p>
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-[#EFE2D0] bg-white p-3.5">
                   <p className="text-xs font-semibold tracking-wider text-[#8C6E54] uppercase">
@@ -1580,7 +1649,6 @@ export default function StudentPlanner() {
                     {activeDrawerSession.whoThisIsFor}
                   </p>
                 </div>
-
                 <div className="rounded-xl border border-[#EFE2D0] bg-white p-3.5">
                   <p className="text-xs font-semibold tracking-wider text-[#8C6E54] uppercase">
                     CLASS
@@ -1589,7 +1657,6 @@ export default function StudentPlanner() {
                     {activeDrawerSession.className}
                   </p>
                 </div>
-
                 <div className="rounded-xl border border-[#EFE2D0] bg-white p-3.5">
                   <p className="text-xs font-semibold tracking-wider text-[#8C6E54] uppercase">
                     WHERE
@@ -1598,7 +1665,6 @@ export default function StudentPlanner() {
                     {activeDrawerSession.where}
                   </p>
                 </div>
-
                 <div className="rounded-xl border border-[#EFE2D0] bg-white p-3.5">
                   <p className="text-xs font-semibold tracking-wider text-[#8C6E54] uppercase">
                     INSTRUCTOR / HOST
@@ -1608,7 +1674,6 @@ export default function StudentPlanner() {
                   </p>
                 </div>
               </div>
-
               <div className="rounded-xl border border-[#EFE2D0] bg-white p-4">
                 <p className="text-xs font-semibold tracking-wider text-[#8C6E54] uppercase">
                   SCHEDULE DETAILS
@@ -1617,7 +1682,6 @@ export default function StudentPlanner() {
                   {activeDrawerSession.scheduleDetails}
                 </p>
               </div>
-
               <div className="rounded-xl border border-[#EFE2D0] bg-white p-4">
                 <p className="text-xs font-semibold tracking-wider text-[#8C6E54] uppercase">
                   SCHEDULED REMINDERS

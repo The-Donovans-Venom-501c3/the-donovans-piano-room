@@ -1,5 +1,5 @@
 import { UserUpdateData } from "@/interfaces/profileInterface";
-import { refreshSession } from "./api";
+import { apiBase, refreshSession } from "./api";
 import {
     clearSessionExpiry,
     setSessionExpiryFromResponse,
@@ -120,7 +120,7 @@ export const login = async (
     rememberMe = false
 ): Promise<ApiResponse> => {
     try {
-        const response = await fetch("/api/auth/login", {
+        const response = await fetch(`${apiBase.replace(/\/$/, "")}/auth/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",

@@ -5,41 +5,33 @@ import ContactUsContentWrapper from "@/components/ContentWrappers/contact-us/con
 import { profileAtom } from "@/utils/stores";
 import { useAtomValue } from "jotai";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 export default function ContactDashboardPage() {
   const profile = useAtomValue(profileAtom);
   const router = useRouter();
-  const [isAuthorized, setIsAuthorized] = useState(false);
+  const isAuthorized = Boolean(profile?.id);
 
   useEffect(() => {
-    // Check if user is properly logged in
-    if (!profile || !profile.id) {
+    if (!profile?.id) {
       router.replace("/login");
-    } else {
-      setIsAuthorized(true);
     }
-  }, [profile, router]);
+  }, [profile?.id, router]);
 
-  // Loading indicator while auth status is determined
   if (!isAuthorized) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#521C75] text-white">
+      <div className="flex min-h-screen w-full items-center justify-center bg-[#521C75] text-white">
         <p className="text-xl font-bold">Loading contact page...</p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen w-screen">
-      <div className="flex flex-1 flex-col">
-        <div className="flex-1 overflow-auto">
-          <div className="h-full w-full overflow-hidden">
-            <ContactUsContentWrapper>
-              <Contact />
-            </ContactUsContentWrapper>
-          </div>
-        </div>
+    <div className="flex min-h-screen w-full">
+      <div className="flex flex-1 flex-col overflow-y-auto">
+        <ContactUsContentWrapper>
+          <Contact />
+        </ContactUsContentWrapper>
       </div>
     </div>
   );

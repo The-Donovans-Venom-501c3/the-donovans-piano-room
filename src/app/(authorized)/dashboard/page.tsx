@@ -2,10 +2,9 @@
 
 import { authorizedWrapperTitles } from "@/utils/general";
 import { nav4leftLinks, profileAtom } from "@/utils/stores";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom } from "jotai";
 import { useEffect, useState } from "react";
 import FirstLesson from "./components/FirstLesson";
-import GamesHighlights from "./components/GamesHighlights";
 import "@/styles/primary-purple-scrollbar.css";
 import AuthorizedWrapper2 from "@/components/ContentWrappers/authorized-1/AuthorizedWrapper2";
 import { logout } from "@/lib/api/authService"; // Ensure this import points to your logout API
@@ -71,7 +70,6 @@ export default function Page() {
                         Check out the latest stuff we have ready for you.
                     </p>
                     <FirstLesson />
-                    <GamesHighlights />
                 </div>
             </div>
         </AuthorizedWrapper2>

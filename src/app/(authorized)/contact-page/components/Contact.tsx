@@ -13,33 +13,52 @@ export default function Contact() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+      setError("Please fill out your name, email, and message.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError("");
+
     try {
-      setError("");
       const res = await fetch("/api/contact-us", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ name: fullName, email, message }),
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          message: trimmedMessage,
+        }),
       });
-      const data = await res.json();
-      if (data.status === 400) {
-        setError(data.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.status === 400) {
+        setError(data.error || "Something went wrong. Please try again.");
         return;
       }
-      if (res.ok) {
-        setFullName("");
-        setEmail("");
-        setMessage("");
-        setSubmitted(true);
-      }
+      setFullName("");
+      setEmail("");
+      setMessage("");
+      setSubmitted(true);
     } catch (err) {
       console.error(err);
+      setError("Failed to submit form. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -133,10 +152,11 @@ export default function Contact() {
               </div>
 
               <button
-                className="w-full rounded-full bg-[#521C75] py-3.5 text-center text-lg font-bold text-white transition hover:bg-[#431562]"
+                className="w-full rounded-full bg-[#521C75] py-3.5 text-center text-lg font-bold text-white transition hover:bg-[#431562] disabled:cursor-not-allowed disabled:opacity-60"
                 type="submit"
+                disabled={isSubmitting}
               >
-                Submit
+                {isSubmitting ? "Submitting..." : "Submit"}
               </button>
             </form>
           )}
