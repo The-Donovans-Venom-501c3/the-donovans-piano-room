@@ -5,10 +5,11 @@ import {
 } from "@/interfaces/bookInterface";
 
 export const aboutNavigationPages = {
-  whyChooseUs: "why-choose-us",
+  ourMission: "our-mission",
+  meetTheDonovan: "meet-the-donovan",
+  whyThePianoRoom: "why-the-piano-room",
   whoWeServe: "who-we-serve",
-  membership: "membership",
-  scholarship: "scholarship",
+  scholarshipAndAccess: "scholarship-and-access",
   FAQs: "faqs",
 };
 
