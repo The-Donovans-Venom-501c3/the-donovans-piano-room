@@ -28,7 +28,7 @@ export default function AboutLayout({
           <ContentNav page={pathname} />
 
           {/* Main Card Content Box */}
-          <main className="min-h-[580px] w-full rounded-b-xl border border-primary-purple bg-[#FEF8EE] p-6 sm:p-10 flex flex-col justify-center">
+          <main className="min-h-[580px] w-full rounded-3xl border-2 border-primary-purple bg-[#FEF8EE] p-6 sm:p-10 flex flex-col justify-center">
             {children}
           </main>
         </div>
