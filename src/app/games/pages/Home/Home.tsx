@@ -36,6 +36,7 @@ import MajorMinorOptions from "../../components/QuizSection/Options/MajorMinorOp
 import MathOptions from "../../components/QuizSection/Options/MathOptions/MathOptions";
 import NoteOptions from "../../components/QuizSection/Options/NoteOptions/NoteOptions";
 import ReadingOptions from "../../components/QuizSection/Options/ReadingOptions/ReadingOptions";
+import BackendGameOptions from "../../components/QuizSection/Options/BackendGameOptions";
 import { Droppable } from "../../components/QuizSection/Options/ReadingOptions/Droppable";
 import {
   DndContext,
@@ -279,7 +280,7 @@ export default function Home() {
   const pendingCreateAttemptRef = useRef<PendingCreateAttempt | null>(null);
   const startIdempotencyKeyRef = useRef<string | null>(null);
   const startRequestInFlightRef = useRef(false);
-  const backendQuestionsRef = useRef<PublicGameQuestion[]>([]);
+  const [backendQuestions, setBackendQuestions] = useState<PublicGameQuestion[]>([]);
 
   const loadCatalog = useCallback(async () => {
     setCatalogStatus("loading");
@@ -421,7 +422,7 @@ export default function Home() {
         }
 
         setAuthoritativeAttempt(response.attempt);
-        backendQuestionsRef.current = response.questions;
+        setBackendQuestions(response.questions);
         setScore(response.attempt.score);
         setLives(response.attempt.livesRemaining);
         setAttemptSetupStatus("started");
@@ -504,15 +505,16 @@ export default function Home() {
   // Warm the browser cache for the next few questions so their images show without a delay
   useEffect(() => {
     for (let i = 0; i < PRELOAD_AHEAD; i++) {
-      // currentQuestion is questions[questionIndex - 1], so the next one is questions[questionIndex]
-      const upcoming = questions[questionIndex + i];
-      if (!upcoming) break; // past the last question
-      if (upcoming.questionImage) {
+      const backendUpcoming = backendQuestions[questionIndex + i];
+      const legacyUpcoming = questions[questionIndex + i];
+      const imageUrl = backendUpcoming?.prompt.imageUrl ?? legacyUpcoming?.questionImage;
+      if (!imageUrl) break;
+      if (imageUrl) {
         const img = new Image();
-        img.src = upcoming.questionImage;
+        img.src = imageUrl;
       }
     }
-  }, [questions, questionIndex]);
+  }, [backendQuestions, questions, questionIndex]);
 
   const selectedCatalogGame = catalog?.games.find((game) => game.gameType === selectedGameKey);
   const selectedCatalogLevels = selectedCatalogGame?.levels ?? [];
@@ -538,7 +540,7 @@ export default function Home() {
       const loadedQuestions = getQuestions(selectedGameKey, pendingAttempt.level as Level) || [];
       setQuestions(loadedQuestions);
       setAuthoritativeAttempt(response.attempt);
-      backendQuestionsRef.current = [];
+      setBackendQuestions([]);
       startIdempotencyKeyRef.current = null;
       pendingCreateAttemptRef.current = null;
       setConflictingAttempt(null);
@@ -613,8 +615,23 @@ export default function Home() {
     });
   };
 
-  const currentQuestion =
+  const currentBackendQuestion = backendQuestions.find(
+    (question) => question.ordinal === questionIndex,
+  );
+  const legacyCurrentQuestion =
     questions.length > 0 ? questions[(questionIndex - 1) % questions.length] : null;
+  const currentQuestion: Question | null = currentBackendQuestion
+    ? {
+        questionImage: currentBackendQuestion.prompt.imageUrl,
+        correctOption: "",
+        sentence: currentBackendQuestion.prompt.sentence ?? undefined,
+        title: currentBackendQuestion.prompt.title,
+        questionText: currentBackendQuestion.prompt.text,
+        notePosition: currentBackendQuestion.prompt.notePosition,
+        level: currentBackendQuestion.sourceDifficulty,
+      }
+    : legacyCurrentQuestion;
+  const totalQuestionCount = backendQuestions.length || questions.length || 8;
   const savedAnswer = answers[questionIndex];
   const isReviewing = flowStage === "reviewing";
   // In Review, questions never answered correctly still show their right answer
@@ -666,7 +683,11 @@ export default function Home() {
 
   // Music is Reading answers are the missing letters, lowercase and comma-separated, e.g. "a,f,e"
   const readingBlankCount =
-    selectedGameKey === "reading" && currentQuestion?.sentence ? currentQuestion.sentence.split("_").length - 1 : 0;
+    currentBackendQuestion?.answerInput.kind === "letters"
+      ? currentBackendQuestion.answerInput.blankCount
+      : selectedGameKey === "reading" && currentQuestion?.sentence
+        ? currentQuestion.sentence.split("_").length - 1
+        : 0;
   // A question that can't be changed anymore shows saved letters instead of the player's (which reset on every
   // question): answered right → that answer; in Review → the right answer
   const savedReadingAnswer = savedAnswer?.correct ?? reviewCorrectAnswer ?? null;
@@ -677,22 +698,36 @@ export default function Home() {
   );
   // Every blank turns green: just answered right, or showing a saved right answer
   const readingShowsCorrect =
-    answerStatus === "correct" || (!!savedReadingAnswer && savedReadingAnswer === currentQuestion?.correctOption);
+    !currentBackendQuestion &&
+    (answerStatus === "correct" ||
+      (!!savedReadingAnswer && savedReadingAnswer === currentQuestion?.correctOption));
   // What the Submit button sends: null until every blank has a letter
   const readingAnswer =
     readingBlankCount > 0 && readingLetters.every(Boolean) ? readingLetters.join(",") : null;
-  const readingCorrectLetters = (currentQuestion?.correctOption ?? "").split(",");
+  const readingCorrectLetters = currentBackendQuestion
+    ? []
+    : (currentQuestion?.correctOption ?? "").split(",");
   // The latest wrong answer's letters. A blank is marked wrong while it still holds the wrong letter it had
   // then, so the mark goes away as soon as the player changes it.
-  const readingWrongs = savedAnswer?.wrong ?? wrongOptions;
+  const backendReadingWrongs = currentBackendQuestion?.resolution.submittedWrongAnswers.flatMap(
+    (answer) => (answer.kind === "letters" ? [answer.values.join(",")] : []),
+  );
+  const readingWrongs = backendReadingWrongs ?? savedAnswer?.wrong ?? wrongOptions;
   const lastWrongLetters = readingWrongs.length > 0 ? readingWrongs[readingWrongs.length - 1].split(",") : [];
   const isBlankWrong = (index: number) =>
     !!readingLetters[index] &&
     readingLetters[index] === lastWrongLetters[index] &&
-    readingLetters[index] !== readingCorrectLetters[index];
+    (!!currentBackendQuestion || readingLetters[index] !== readingCorrectLetters[index]);
 
   // Same for every game: no changes once answered, in Review, while the Wrong popover is up, or while paused
-  const optionsLocked = isReviewing || !!savedAnswer || answerStatus === "wrong" || isPaused;
+  // Backend questions are now rendered from their public metadata. Phase 5 replaces this
+  // temporary guard with answer-request pending state when authoritative submission is connected.
+  const optionsLocked =
+    !!currentBackendQuestion ||
+    isReviewing ||
+    !!savedAnswer ||
+    answerStatus === "wrong" ||
+    isPaused;
 
   // Clicking a filled blank takes its letter out
   const removeBlankLetter = (index: number) => {
@@ -870,7 +905,7 @@ export default function Home() {
     pendingCreateAttemptRef.current = null;
     startIdempotencyKeyRef.current = null;
     setAuthoritativeAttempt(null);
-    backendQuestionsRef.current = [];
+    setBackendQuestions([]);
     setIntroComplete(false);
     setFlowStage("levels");
   };
@@ -1345,7 +1380,19 @@ export default function Home() {
                               else fallback to full keyboard
                             */
                           }
-                          {selectedGameKey === "math" ? (
+                          {currentBackendQuestion ? (
+                            <BackendGameOptions
+                              key={currentBackendQuestion.attemptQuestionId}
+                              gameType={selectedGameKey}
+                              answerInput={currentBackendQuestion.answerInput}
+                              wrongAnswers={currentBackendQuestion.resolution.submittedWrongAnswers}
+                              locked={optionsLocked}
+                              readingAnswer={readingAnswer}
+                              readingHasLetters={Object.keys(blankLetters).length > 0}
+                              onClearReading={() => setBlankLetters({})}
+                              onAnswer={() => undefined}
+                            />
+                          ) : selectedGameKey === "math" ? (
                             <MathOptions
                               key={`${restartCount}-${questionIndex}`}
                               handleOptionClick={handleAnswerSubmit}
@@ -1544,13 +1591,13 @@ export default function Home() {
                           <img src={prevIcon} alt="Previous Page" className="nav-icon prev" />
                         </button>
                         <span className="page-text">
-                          {questionIndex} of {questions.length || 8}
+                          {questionIndex} of {totalQuestionCount}
                         </span>
                         {/* Next: only enabled once this question has been answered, or in Review mode */}
                         <button
                           className="nav-arrow"
-                          onClick={() => goToQuestion(Math.min(questions.length || 8, questionIndex + 1))}
-                          disabled={questionIndex >= (questions.length || 8) || (!isReviewing && !savedAnswer) || isPaused}
+                          onClick={() => goToQuestion(Math.min(totalQuestionCount, questionIndex + 1))}
+                          disabled={questionIndex >= totalQuestionCount || (!isReviewing && !savedAnswer) || isPaused}
                         >
                           <img src={nextIcon} alt="Next Page" className="nav-icon next" />
                         </button>

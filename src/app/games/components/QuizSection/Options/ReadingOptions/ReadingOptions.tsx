@@ -2,7 +2,7 @@ import type { OptionClickHandler } from '../../../../types';
 import { Draggable } from './Draggable';
 import './ReadingOptions.scss';
 
-const notes = ["C", "D", "E", "F", "G", "A", "B"];
+const defaultNotes = ["a", "b", "c", "d", "e", "f", "g"];
 
 interface ReadingOptionsProps {
     handleOptionClick: OptionClickHandler;
@@ -17,6 +17,7 @@ interface ReadingOptionsProps {
     hasLetters?: boolean;
     // Empties every blank (optional: the old QuizSection screen doesn't keep its blanks here)
     onClear?: () => void;
+    allowedValues?: string[];
 }
 
 // Letters the player drags onto the blanks in the sentence, and the Submit button that sends them.
@@ -29,15 +30,16 @@ export default function ReadingOptions({
     answer = null,
     hasLetters = false,
     onClear,
+    allowedValues = defaultNotes,
 }: ReadingOptionsProps) {
-    const draggables = notes.map((note) => (
+    const draggables = allowedValues.map((note) => (
         <Draggable
             key={note}
-            id={`draggable-${note}`}
+            id={`draggable-${note.toUpperCase()}`}
             className="option-btn small-btn reading-letter"
             disabled={locked}
         >
-            {note}
+            {note.toUpperCase()}
         </Draggable>
     ));
 
