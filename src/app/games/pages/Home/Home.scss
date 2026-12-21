@@ -85,6 +85,57 @@ $roboto-font: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI'
       width: 100%;
       max-width: 1050px;
     }
+    .games-catalog-state {
+      width: 100%;
+      max-width: 1050px;
+      padding: 2rem;
+      border: 2px solid #ddb5fd;
+      border-radius: 12px;
+      background: #fff;
+      color: #3f3b3c;
+      font-size: 1rem;
+      line-height: 1.5;
+
+      p {
+        margin: 0;
+      }
+
+      p + p {
+        margin-top: 0.5rem;
+      }
+
+      .games-catalog-state-title {
+        color: #230836;
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+
+      button {
+        margin-top: 1.25rem;
+        padding: 0.75rem 1.25rem;
+        border: 0;
+        border-radius: 8px;
+        background: #6f219e;
+        color: #fff;
+        cursor: pointer;
+        font-weight: 700;
+
+        &:hover,
+        &:focus-visible {
+          background: #541877;
+        }
+
+        &:focus-visible {
+          outline: 2px solid #6f219e;
+          outline-offset: 3px;
+        }
+      }
+    }
+
+    .games-catalog-error {
+      border-color: #bd3b3b;
+      background: #fff7f7;
+    }
   }
 }
 

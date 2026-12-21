@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useSetAtom, useAtom } from "jotai";
 import GameCard from "@/components/games/GameCard";
 import LevelCard, { type DifficultyLevel } from "@/components/games/LevelCard";
@@ -47,6 +47,11 @@ import {
 import ScaleOptions from "../../components/QuizSection/Options/ScaleOptions/ScaleOptions";
 import GamesTabSwitcher, { type GamesTab } from "@/components/games/GamesTabSwitcher/GamesTabSwitcher";
 import GameBreakIntro from "@/components/games/GameBreakIntro";
+import {
+  gamesApi,
+  type GameCatalogLevel,
+  type GamesCatalogResponse,
+} from "@/lib/api/gamesService";
 
 import "./Home.scss";
 
@@ -59,6 +64,78 @@ const LedgerLine = "/games/Ledgerline.png";
 const KeySignature = "/games/Key Signature.png";
 const IntervalIdentification = "/games/Interval identification.png";
 const ChordIdentification = "/games/ChordIdentification.png";
+
+const GAME_CARDS: ReadonlyArray<{
+  gameType: GameType;
+  icon: string;
+  title: string;
+  introTitle: string;
+  tips: string;
+}> = [
+  {
+    gameType: "note",
+    icon: NoteIdentification,
+    title: "Note identification",
+    introTitle: "Note Identification Game",
+    tips: "Identify the note on the staff",
+  },
+  {
+    gameType: "chord",
+    icon: ChordIdentification,
+    title: "Chord identification",
+    introTitle: "Chord Identification Game",
+    tips: "Identify the chord on the staff",
+  },
+  {
+    gameType: "key",
+    icon: KeySignature,
+    title: "Key Signature identification",
+    introTitle: "Key Signature Identification Game",
+    tips: "Identify key signatures",
+  },
+  {
+    gameType: "major-minor",
+    icon: MajorMinor,
+    title: "Major-minor identification",
+    introTitle: "Major-minor Identification Game",
+    tips: "Identify major/minor chords",
+  },
+  {
+    gameType: "ledger",
+    icon: LedgerLine,
+    title: "Ledger line addition",
+    introTitle: "Ledger Line Addition Game",
+    tips: "Identify notes on ledger lines",
+  },
+  {
+    gameType: "math",
+    icon: VirtualInstrument,
+    title: "Music x Math",
+    introTitle: "Music x Math Game",
+    tips: "Count beats, notes, and rests",
+  },
+  {
+    gameType: "scale",
+    icon: ScaleIdentification,
+    title: "Scale identification",
+    introTitle: "Scale Identification Game",
+    tips: "Identify musical scales",
+  },
+  {
+    gameType: "interval",
+    icon: IntervalIdentification,
+    title: "Interval identification",
+    introTitle: "Interval Identification Game",
+    tips: "Identify pitch intervals",
+  },
+  {
+    gameType: "reading",
+    icon: VirtualInstrument,
+    title: "Music is Reading",
+    introTitle: "Music is Reading Game",
+    tips: "Find the missing letters",
+  },
+];
 
 // Background & Character Assets
 const yellowMascot = "/games/Character_Loading.svg";
@@ -131,6 +208,16 @@ const PRELOAD_AHEAD = 2;
 // Accessibility is turned off until the feature is ready
 const IS_ACCESSIBILITY_ENABLED = false;
 
+const toLevelCardRecord = (level: GameCatalogLevel | undefined) => {
+  if (!level?.bestAttempt) return undefined;
+
+  return {
+    score: level.bestAttempt.score,
+    timeSeconds: Math.floor(level.bestAttempt.durationMs / 1000),
+    date: level.bestAttempt.completedAt,
+  };
+};
+
 // Music is Reading: a letter lands on the blank under the mouse. If the mouse isn't over one
 // (or there's no mouse, as when dragging with the keyboard), it lands on the blank it overlaps most.
 const dropOnBlankUnderPointer: CollisionDetection = (args) => {
@@ -160,11 +247,38 @@ export default function Home() {
   const [lives, setLives] = useAtom(livesAtom);
   const [questionIndex, setQuestionIndex] = useAtom(questionAtom);
 
-  const [highScores, setHighScores] = useAtom(highScoresAtom);
-  const [completedLevels, setCompletedLevels] = useAtom(completedLevelsAtom);
+  const [, setHighScores] = useAtom(highScoresAtom);
+  const [, setCompletedLevels] = useAtom(completedLevelsAtom);
   const setPlayCounts = useSetAtom(playCountsAtom);
   const setFastestTimes = useSetAtom(fastestTimesAtom);
   const setScoreSummary = useSetAtom(scoreSummaryAtom);
+
+  const [catalog, setCatalog] = useState<GamesCatalogResponse | null>(null);
+  const [catalogStatus, setCatalogStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+
+  const loadCatalog = useCallback(async () => {
+    setCatalogStatus("loading");
+    setCatalogError(null);
+
+    try {
+      const response = await gamesApi.getCatalog();
+      setCatalog(response);
+      setCatalogStatus("ready");
+    } catch (error) {
+      setCatalog(null);
+      setCatalogStatus("error");
+      setCatalogError(
+        error instanceof Error
+          ? error.message
+          : "We couldn't load your game progress. Please try again.",
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
 
   // Gameplay Control States
   const [volume, setVolume] = useState<number>(80);
@@ -274,16 +388,17 @@ export default function Home() {
     }));
 
     const key: LevelKey = `${selectedGameKey}:${selectedLevel}`;
-    const prev = highScores[key];
-    const beatsPrevious =
-      !prev || score > prev.score || (score === prev.score && timerSeconds < prev.timeSeconds);
+    setHighScores((all) => {
+      const prev = all[key];
+      const beatsPrevious =
+        !prev || score > prev.score || (score === prev.score && timerSeconds < prev.timeSeconds);
 
-    if (beatsPrevious) {
-      setHighScores((all) => ({
+      if (!beatsPrevious) return all;
+      return {
         ...all,
         [key]: { score, timeSeconds: timerSeconds, date: new Date().toISOString() },
-      }));
-    }
+      };
+    });
     // Finishing with lives left completes the level and can set a fastest time; a later
     // game over never undoes either
     if (lives > 0) {
@@ -312,6 +427,10 @@ export default function Home() {
   }, [questions, questionIndex]);
 
   const handleSelectGame = (gameKey: GameType, title: string) => {
+    if (catalogStatus !== "ready" || !catalog?.games.some((game) => game.gameType === gameKey)) {
+      return;
+    }
+
     setGameState(gameKey as unknown as Parameters<typeof setGameState>[0]);
     setSelectedGameTitle(title);
     setSelectedGameKey(gameKey);
@@ -322,8 +441,7 @@ export default function Home() {
   };
 
   const handleSelectLevel = (level: DifficultyLevel) => {
-    if (level === "hard" && !isHardUnlocked) return;
-    if (level === "medium" && !isMediumUnlocked) return;
+    if (!selectedCatalogLevels.find((catalogLevel) => catalogLevel.level === level)?.unlocked) return;
 
     // Load dynamic questions from questions.ts utility
     const loadedQuestions = getQuestions(selectedGameKey, level as Level) || [];
@@ -439,16 +557,29 @@ export default function Home() {
   //   console.log("currentQuestion", questionIndex, currentQuestion);
   // }, [questionIndex, currentQuestion]);
 
-  const easyRecord = highScores[`${selectedGameKey}:easy`];
-  const mediumRecord = highScores[`${selectedGameKey}:medium`];
-  const hardRecord = highScores[`${selectedGameKey}:hard`];
+  const selectedCatalogGame = catalog?.games.find((game) => game.gameType === selectedGameKey);
+  const selectedCatalogLevels = selectedCatalogGame?.levels ?? [];
+  const easyLevel = selectedCatalogLevels.find((level) => level.level === "easy");
+  const mediumLevel = selectedCatalogLevels.find((level) => level.level === "medium");
+  const hardLevel = selectedCatalogLevels.find((level) => level.level === "hard");
+  const easyRecord = toLevelCardRecord(easyLevel);
+  const mediumRecord = toLevelCardRecord(mediumLevel);
+  const hardRecord = toLevelCardRecord(hardLevel);
 
-  // Medium unlocks once Easy is completed, and Hard unlocks once Easy and Medium are completed
-  const isMediumUnlocked = !!completedLevels[`${selectedGameKey}:easy`];
-  const isHardUnlocked = isMediumUnlocked && !!completedLevels[`${selectedGameKey}:medium`];
-  const isHardCompleted = !!completedLevels[`${selectedGameKey}:hard`];
+  const isEasyUnlocked = easyLevel?.unlocked ?? false;
+  const isEasyCompleted = easyLevel?.completed ?? false;
+  const isMediumUnlocked = mediumLevel?.unlocked ?? false;
+  const isMediumCompleted = mediumLevel?.completed ?? false;
+  const isHardUnlocked = hardLevel?.unlocked ?? false;
+  const isHardCompleted = hardLevel?.completed ?? false;
+
+  const availableGameTypes = new Set(catalog?.games.map((game) => game.gameType) ?? []);
+  const availableGameCards = GAME_CARDS.filter((game) => availableGameTypes.has(game.gameType));
 
   const nextLevel = selectedLevel ? NEXT_LEVEL[selectedLevel] : null;
+  const isNextLevelUnlocked = nextLevel
+    ? selectedCatalogLevels.some((level) => level.level === nextLevel && level.unlocked)
+    : false;
 
   const cancelFeedbackTimer = () => {
     if (feedbackTimeoutRef.current) {
@@ -559,6 +690,7 @@ export default function Home() {
     setAppState("home");
     setFlowStage("dashboard");
     setIsExpanded(false);
+    void loadCatalog();
   };
 
   const keepPlayingExit = () => {
@@ -630,62 +762,40 @@ export default function Home() {
               prompt="Choose a game you want to play!"
             />
             <div className="right-content-section">
-              <div className="buttonContainer">
-                <GameCard
-                  icon={NoteIdentification}
-                  title="Note identification"
-                  tips="Identify the note on the staff"
-                  onClick={() => handleSelectGame("note", "Note Identification Game")}
-                />
-                <GameCard
-                  icon={ChordIdentification}
-                  title="Chord identification"
-                  tips="Identify the chord on the staff"
-                  onClick={() => handleSelectGame("chord", "Chord Identification Game")}
-                />
-                <GameCard
-                  icon={KeySignature}
-                  title="Key Signature identification"
-                  tips="Identify key signatures"
-                  onClick={() => handleSelectGame("key", "Key Signature Identification Game")}
-                />
-                <GameCard
-                  icon={MajorMinor}
-                  title="Major-minor identification"
-                  tips="Identify major/minor chords"
-                  onClick={() => handleSelectGame("major-minor", "Major-minor Identification Game")}
-                />
-                <GameCard
-                  icon={LedgerLine}
-                  title="Ledger line addition"
-                  tips="Identify notes on ledger lines"
-                  onClick={() => handleSelectGame("ledger", "Ledger Line Addition Game")}
-                />
-                <GameCard
-                  icon={VirtualInstrument}
-                  title="Music x Math"
-                  tips="Count beats, notes, and rests"
-                  onClick={() => handleSelectGame("math", "Music x Math Game")}
-                />
-                <GameCard
-                  icon={ScaleIdentification}
-                  title="Scale identification"
-                  tips="Identify musical scales"
-                  onClick={() => handleSelectGame("scale", "Scale Identification Game")}
-                />
-                <GameCard
-                  icon={IntervalIdentification}
-                  title="Interval identification"
-                  tips="Identify pitch intervals"
-                  onClick={() => handleSelectGame("interval", "Interval Identification Game")}
-                />
-                <GameCard
-                  icon={VirtualInstrument}
-                  title="Music is Reading"
-                  tips="Find the missing letters"
-                  onClick={() => handleSelectGame("reading", "Music is Reading Game")}
-                />
-              </div>
+              {catalogStatus === "loading" && (
+                <div className="games-catalog-state" role="status" aria-live="polite">
+                  <p className="games-catalog-state-title">Loading your games...</p>
+                  <p>Your level progress and scores will be ready in a moment.</p>
+                </div>
+              )}
+              {catalogStatus === "error" && (
+                <div className="games-catalog-state games-catalog-error" role="alert">
+                  <p className="games-catalog-state-title">We couldn&apos;t load your games.</p>
+                  <p>{catalogError}</p>
+                  <button type="button" onClick={() => void loadCatalog()}>
+                    Try Again
+                  </button>
+                </div>
+              )}
+              {catalogStatus === "ready" && availableGameCards.length === 0 && (
+                <div className="games-catalog-state" role="status">
+                  <p className="games-catalog-state-title">No games are available right now.</p>
+                  <p>Please check again later.</p>
+                </div>
+              )}
+              {catalogStatus === "ready" && availableGameCards.length > 0 && (
+                <div className="buttonContainer">
+                  {availableGameCards.map((game) => (
+                    <GameCard
+                      key={game.gameType}
+                      icon={game.icon}
+                      title={game.title}
+                      tips={game.tips}
+                      onClick={() => handleSelectGame(game.gameType, game.introTitle)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           )}
@@ -724,15 +834,15 @@ export default function Home() {
                   <LevelCard
                     level="easy"
                     record={easyRecord}
-                    unlocked
-                    completed={isMediumUnlocked}
+                    unlocked={isEasyUnlocked}
+                    completed={isEasyCompleted}
                     onSelect={handleSelectLevel}
                   />
                   <LevelCard
                     level="medium"
                     record={mediumRecord}
                     unlocked={isMediumUnlocked}
-                    completed={isHardUnlocked}
+                    completed={isMediumCompleted}
                     lockedHint="Complete Easy to unlock"
                     onSelect={handleSelectLevel}
                   />
@@ -817,7 +927,7 @@ export default function Home() {
                     </p>
                     {lives > 0 && <p className="finished-encouragement">Keep it up, Superstar!</p>}
                     <div className="finish-actions">
-                      {lives > 0 && nextLevel && (
+                      {lives > 0 && nextLevel && isNextLevelUnlocked && (
                         <button
                           type="button"
                           onClick={() => handleSelectLevel(nextLevel)}
@@ -829,9 +939,9 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={playAgain}
-                        className={lives > 0 && nextLevel ? "finish-btn-sm" : "finish-btn-lg"}
+                        className={lives > 0 && nextLevel && isNextLevelUnlocked ? "finish-btn-sm" : "finish-btn-lg"}
                       >
-                        {lives > 0 && nextLevel && (
+                        {lives > 0 && nextLevel && isNextLevelUnlocked && (
                           <img src={playAgainIcon} className="finish-icon" alt="" />
                         )}
                         Play Again
