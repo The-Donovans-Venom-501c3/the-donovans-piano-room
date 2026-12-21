@@ -1,41 +1,16 @@
 "use client";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useSetAtom, useAtom } from "jotai";
+import { useAtom } from "jotai";
 import GameCard from "@/components/games/GameCard";
 import LevelCard, { type DifficultyLevel } from "@/components/games/LevelCard";
 import Report from "../Report/Report";
 import { formatTime, useGameTimer } from "@/utils/useGameTimer";
-import {
-  appStateAtom,
-  gameStateAtom,
-  loadingStateAtom,
-  quizStateAtom,
-  scoreAtom,
-  livesAtom,
-  questionAtom,
-  levelStateAtom,
-} from "@/store/game-atoms";
-import {
-  completedLevelsAtom,
-  highScoresAtom,
-  playCountsAtom,
-  fastestTimesAtom,
-  scoreSummaryAtom
-} from "@/utils/stores";
+import { scoreAtom, livesAtom, questionAtom } from "@/store/game-atoms";
 
 // Imports from types and utils using correct relative paths
-import type { GameType, Level, Question, LevelKey } from "../../types";
-import { getQuestions } from "../../utils/questions";
+import type { GameType } from "../../types";
 import { useBackgroundMusic } from "../../utils/useBackgroundMusic";
 
-import ChordOptions from "../../components/QuizSection/Options/ChordOptions/ChordOptions";
-import IntervalOptions from "../../components/QuizSection/Options/IntervalOptions/IntervalOptions";
-import KeyOptions from "../../components/QuizSection/Options/KeyOptions/KeyOptions";
-import LedgerOptions from "../../components/QuizSection/Options/LedgerOptions/LedgerOptions";
-import MajorMinorOptions from "../../components/QuizSection/Options/MajorMinorOptions/MajorMinorOptions";
-import MathOptions from "../../components/QuizSection/Options/MathOptions/MathOptions";
-import NoteOptions from "../../components/QuizSection/Options/NoteOptions/NoteOptions";
-import ReadingOptions from "../../components/QuizSection/Options/ReadingOptions/ReadingOptions";
 import BackendGameOptions from "../../components/QuizSection/Options/BackendGameOptions";
 import { Droppable } from "../../components/QuizSection/Options/ReadingOptions/Droppable";
 import {
@@ -45,7 +20,6 @@ import {
   type CollisionDetection,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import ScaleOptions from "../../components/QuizSection/Options/ScaleOptions/ScaleOptions";
 import GamesTabSwitcher, { type GamesTab } from "@/components/games/GamesTabSwitcher/GamesTabSwitcher";
 import GameBreakIntro from "@/components/games/GameBreakIntro";
 import {
@@ -242,33 +216,16 @@ const dropOnBlankUnderPointer: CollisionDetection = (args) => {
   return underPointer.length > 0 ? underPointer : rectIntersection(args);
 };
 
-const FULL_NOTE_ROWS: string[][] = [
-  ["C", "D", "E", "F", "G", "A", "B"],
-  ["C#", "D#", "E#", "F#", "G#", "A#", "B#"],
-  ["Cb", "Db", "Eb", "Fb", "Gb", "Ab", "Bb"],
-];
-
 export default function Home() {
-  const setAppState = useSetAtom(appStateAtom);
-  const setGameState = useSetAtom(gameStateAtom);
-  const setLevelState = useSetAtom(levelStateAtom);
   const [flowStage, setFlowStage] = useState<GameFlowStage>("dashboard");
   const [selectedGameTitle, setSelectedGameTitle] = useState("Note Identification Game");
   const [selectedGameKey, setSelectedGameKey] = useState<GameType>("note");
-  const [questions, setQuestions] = useState<Question[]>([]);
   const [selectedLevel, setSelectedLevel] = useState<DifficultyLevel | null>(null);
   const [activeTab, setActiveTab] = useState<GamesTab>("dashboard");
-  const setLoadingState = useSetAtom(loadingStateAtom);
-  const setQuizState = useSetAtom(quizStateAtom);
   const [score, setScore] = useAtom(scoreAtom);
   const [lives, setLives] = useAtom(livesAtom);
   const [questionIndex, setQuestionIndex] = useAtom(questionAtom);
 
-  const [, setHighScores] = useAtom(highScoresAtom);
-  const [, setCompletedLevels] = useAtom(completedLevelsAtom);
-  const setPlayCounts = useSetAtom(playCountsAtom);
-  const setFastestTimes = useSetAtom(fastestTimesAtom);
-  const setScoreSummary = useSetAtom(scoreSummaryAtom);
 
   const [catalog, setCatalog] = useState<GamesCatalogResponse | null>(null);
   const [catalogStatus, setCatalogStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -321,13 +278,9 @@ export default function Home() {
 
   // Gameplay Control States
   const [volume, setVolume] = useState<number>(80);
-  const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [answerStatus, setAnswerStatus] = useState<"correct" | "wrong" | null>(null);
   // Wrong picks for the current question; they stay red until the right answer is chosen
   const [wrongOptions, setWrongOptions] = useState<string[]>([]);
-  // Answers given this run, by question number; answered questions are shown read-only
-  // correct is null for the question that ended the game (its wrong picks are kept for Review)
-  const [answers, setAnswers] = useState<Record<number, { correct: string | null; wrong: string[] }>>({});
   // Pending popover timer (correct: advance, wrong: hide or game over); cleared whenever the question changes
   const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // What the pending popover timer will do and when, so Pause can stop it and Resume restart it with the time left
@@ -493,63 +446,18 @@ export default function Home() {
     setScore,
   ]);
 
-  // true once this game's results are saved, so Review → back to results doesn't save them again
-  const resultsSavedRef = useRef<boolean>(false);
-
-  // Save the play count, score summary, high score, completion and fastest time when a game finishes
-  useEffect(() => {
-    if (flowStage !== "game_finished" || !selectedLevel || resultsSavedRef.current) return;
-    resultsSavedRef.current = true;
-
-    setPlayCounts((all) => ({
-      ...all,
-      [selectedGameKey]: (all[selectedGameKey] ?? 0) + 1,
-    }));
-
-    setScoreSummary((summary) => ({
-      total: summary.total + score,
-      count: summary.count + 1,
-    }));
-
-    const key: LevelKey = `${selectedGameKey}:${selectedLevel}`;
-    setHighScores((all) => {
-      const prev = all[key];
-      const beatsPrevious =
-        !prev || score > prev.score || (score === prev.score && displayTimerSeconds < prev.timeSeconds);
-
-      if (!beatsPrevious) return all;
-      return {
-        ...all,
-        [key]: { score, timeSeconds: displayTimerSeconds, date: new Date().toISOString() },
-      };
-    });
-    // Finishing with lives left completes the level and can set a fastest time; a later
-    // game over never undoes either
-    if (lives > 0) {
-      setCompletedLevels((all) => ({ ...all, [key]: true }));
-
-      setFastestTimes((all) => {
-        const prevTime = all[key];
-        if (prevTime !== undefined && prevTime <= displayTimerSeconds) return all;
-        return { ...all, [key]: displayTimerSeconds };
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flowStage]);
-
   // Warm the browser cache for the next few questions so their images show without a delay
   useEffect(() => {
     for (let i = 0; i < PRELOAD_AHEAD; i++) {
       const backendUpcoming = backendQuestions[questionIndex + i];
-      const legacyUpcoming = questions[questionIndex + i];
-      const imageUrl = backendUpcoming?.prompt.imageUrl ?? legacyUpcoming?.questionImage;
+      const imageUrl = backendUpcoming?.prompt.imageUrl;
       if (!imageUrl) break;
       if (imageUrl) {
         const img = new Image();
         img.src = imageUrl;
       }
     }
-  }, [backendQuestions, questions, questionIndex]);
+  }, [backendQuestions, questionIndex]);
 
   const selectedCatalogGame = catalog?.games.find((game) => game.gameType === selectedGameKey);
   const selectedCatalogLevels = selectedCatalogGame?.levels ?? [];
@@ -572,23 +480,16 @@ export default function Home() {
         { idempotencyKey: pendingAttempt.idempotencyKey },
       );
 
-      const loadedQuestions = getQuestions(selectedGameKey, pendingAttempt.level as Level) || [];
-      setQuestions(loadedQuestions);
       setAuthoritativeAttempt(response.attempt);
       setBackendQuestions([]);
       startIdempotencyKeyRef.current = null;
       pendingCreateAttemptRef.current = null;
       setConflictingAttempt(null);
       setAttemptSetupStatus("ready");
-      resultsSavedRef.current = false;
-      setLevelState(pendingAttempt.level);
       setSelectedLevel(pendingAttempt.level);
-      setLoadingState("loading");
-      setQuizState("quiz");
       setScore(response.attempt.score);
       setLives(response.attempt.livesRemaining);
       goToQuestion(1);
-      setAnswers({});
       setTimerSeconds(0);
       setIsPaused(false);
       setIntroComplete(false);
@@ -628,10 +529,8 @@ export default function Home() {
       return;
     }
 
-    setGameState(gameKey as unknown as Parameters<typeof setGameState>[0]);
     setSelectedGameTitle(title);
     setSelectedGameKey(gameKey);
-    setSelectedAnswer(null);
     setAnswerStatus(null);
     setWrongOptions([]);
     setAttemptSetupError(null);
@@ -656,24 +555,18 @@ export default function Home() {
   const currentReviewedQuestion = attemptReview?.questions.find(
     (question) => question.ordinal === questionIndex,
   );
-  const legacyCurrentQuestion =
-    questions.length > 0 ? questions[(questionIndex - 1) % questions.length] : null;
-  const currentQuestion: Question | null = currentBackendQuestion
+  const currentQuestion = currentBackendQuestion
     ? {
         questionImage: currentBackendQuestion.prompt.imageUrl,
-        correctOption: "",
         sentence: currentBackendQuestion.prompt.sentence ?? undefined,
         title: currentBackendQuestion.prompt.title,
         questionText: currentBackendQuestion.prompt.text,
         notePosition: currentBackendQuestion.prompt.notePosition,
         level: currentBackendQuestion.sourceDifficulty,
       }
-    : legacyCurrentQuestion;
-  const totalQuestionCount = backendQuestions.length || questions.length || 8;
-  const savedAnswer = answers[questionIndex];
+    : null;
+  const totalQuestionCount = backendQuestions.length;
   const isReviewing = flowStage === "reviewing";
-  // In Review, questions never answered correctly still show their right answer
-  const reviewCorrectAnswer = isReviewing ? currentQuestion?.correctOption || currentQuestion?.answer || null : null;
 
   // Music is Reading draws its SVG inline, so hovering a blank can highlight the note tagged with the same data-blank
   const [readingSvg, setReadingSvg] = useState<string | null>(null);
@@ -723,48 +616,39 @@ export default function Home() {
   const readingBlankCount =
     currentBackendQuestion?.answerInput.kind === "letters"
       ? currentBackendQuestion.answerInput.blankCount
-      : selectedGameKey === "reading" && currentQuestion?.sentence
-        ? currentQuestion.sentence.split("_").length - 1
-        : 0;
+      : 0;
   // A question that can't be changed anymore shows saved letters instead of the player's (which reset on every
   // question): answered right → that answer; in Review → the right answer
-  const savedReadingAnswer = savedAnswer?.correct ?? reviewCorrectAnswer ?? null;
-  const savedReadingLetters = savedReadingAnswer?.split(",");
+  const savedReadingLetters = currentReviewedQuestion?.correctAnswer.kind === "letters"
+    ? currentReviewedQuestion.correctAnswer.values
+    : undefined;
   // The letter showing in each blank, lowercase (undefined while empty)
   const readingLetters = Array.from({ length: readingBlankCount }, (_, index) =>
     savedReadingLetters ? savedReadingLetters[index] : blankLetters[index]?.toLowerCase()
   );
   // Every blank turns green: just answered right, or showing a saved right answer
   const readingShowsCorrect =
-    !currentBackendQuestion &&
-    (answerStatus === "correct" ||
-      (!!savedReadingAnswer && savedReadingAnswer === currentQuestion?.correctOption));
+    isReviewing && !!savedReadingLetters;
   // What the Submit button sends: null until every blank has a letter
   const readingAnswer =
     readingBlankCount > 0 && readingLetters.every(Boolean) ? readingLetters.join(",") : null;
-  const readingCorrectLetters = currentBackendQuestion
-    ? []
-    : (currentQuestion?.correctOption ?? "").split(",");
   // The latest wrong answer's letters. A blank is marked wrong while it still holds the wrong letter it had
   // then, so the mark goes away as soon as the player changes it.
   const backendReadingWrongs = currentBackendQuestion?.resolution.submittedWrongAnswers.flatMap(
     (answer) => (answer.kind === "letters" ? [answer.values.join(",")] : []),
   );
-  const readingWrongs = backendReadingWrongs ?? savedAnswer?.wrong ?? wrongOptions;
+  const readingWrongs = backendReadingWrongs ?? wrongOptions;
   const lastWrongLetters = readingWrongs.length > 0 ? readingWrongs[readingWrongs.length - 1].split(",") : [];
   const isBlankWrong = (index: number) =>
     !!readingLetters[index] &&
-    readingLetters[index] === lastWrongLetters[index] &&
-    (!!currentBackendQuestion || readingLetters[index] !== readingCorrectLetters[index]);
+    readingLetters[index] === lastWrongLetters[index];
 
-  // Same for every game: no changes once answered, in Review, while the Wrong popover is up, or while paused
-  // Backend questions are now rendered from their public metadata. Phase 5 replaces this
-  // temporary guard with answer-request pending state when authoritative submission is connected.
   const optionsLocked =
     answerPending ||
-    (!!currentBackendQuestion && !answerError) ||
+    !currentBackendQuestion ||
+    currentBackendQuestion.resolution.status === "resolved" ||
+    currentBackendQuestion.ordinal !== authoritativeAttempt?.currentQuestionOrdinal ||
     isReviewing ||
-    !!savedAnswer ||
     answerStatus === "wrong" ||
     isPaused;
 
@@ -776,12 +660,6 @@ export default function Home() {
       return next;
     });
   };
-
-  // TODO: remove once game testing is complete!
-  // useEffect(() => {
-  //   console.log('questions.length', questions.length)
-  //   console.log("currentQuestion", questionIndex, currentQuestion);
-  // }, [questionIndex, currentQuestion]);
 
   const easyLevel = selectedCatalogLevels.find((level) => level.level === "easy");
   const mediumLevel = selectedCatalogLevels.find((level) => level.level === "medium");
@@ -876,7 +754,6 @@ export default function Home() {
   // Every question change goes through here so per-question state never carries over
   const goToQuestion = (index: number) => {
     cancelFeedbackTimer();
-    setSelectedAnswer(null);
     setAnswerStatus(null);
     setWrongOptions([]);
     setQuestionIndex(index);
@@ -929,7 +806,6 @@ export default function Home() {
         : answer.kind === "scale"
           ? `${currentBackendQuestion.answerInput.kind === "scale" ? currentBackendQuestion.answerInput.rootOptions.find((option) => option.id === answer.rootOptionId)?.label ?? answer.rootOptionId : answer.rootOptionId} ${currentBackendQuestion.answerInput.kind === "scale" ? currentBackendQuestion.answerInput.qualityOptions.find((option) => option.id === answer.qualityOptionId)?.label ?? answer.qualityOptionId : answer.qualityOptionId}`
           : answer.kind === "numeric" ? answer.value : answer.values.join(",");
-      setSelectedAnswer(selectedLabel);
       setAnswerStatus(response.correct ? "correct" : "wrong");
 
       if (response.attempt.status === "completed" || response.attempt.status === "failed") {
@@ -940,7 +816,6 @@ export default function Home() {
       } else {
         setWrongOptions((previous) => [...previous, selectedLabel]);
         startFeedbackTimer(() => {
-          setSelectedAnswer(null);
           setAnswerStatus(null);
         }, FEEDBACK_MS);
       }
@@ -956,64 +831,6 @@ export default function Home() {
       if (!uncertain) pendingAnswerRef.current = null;
     } finally {
       setAnswerPending(false);
-    }
-  };
-
-  const handleAnswerSubmit = (selectedOption: string) => {
-    if (currentBackendQuestion) {
-      const answerInput = currentBackendQuestion.answerInput;
-      if (answerInput.kind === "choice") {
-        const option = answerInput.options.find((item) => item.label === selectedOption || item.id === selectedOption);
-        if (option) void handleBackendAnswer({ kind: "choice", optionId: option.id });
-      } else if (answerInput.kind === "numeric") {
-        void handleBackendAnswer({ kind: "numeric", value: selectedOption });
-      } else if (answerInput.kind === "letters") {
-        void handleBackendAnswer({ kind: "letters", values: selectedOption.split(",") });
-      }
-      return;
-    }
-    if (answerStatus !== null || !currentQuestion || savedAnswer || isReviewing || isPaused) return;
-
-    const expectedAnswer = currentQuestion.correctOption || currentQuestion.answer;
-    setSelectedAnswer(selectedOption);
-
-    if (selectedOption === expectedAnswer) {
-      setAnswerStatus("correct");
-      setAnswers((prev) => ({ ...prev, [questionIndex]: { correct: selectedOption, wrong: wrongOptions } }));
-      setWrongOptions([]);
-      // Score is the share of questions answered right on the first try, rounded once so a
-      // perfect run totals exactly 100 (rounding each answer's points left 30 questions at 90).
-      // answers only holds answered questions, and this one isn't in it yet
-      const firstTryCount =
-        Object.values(answers).filter((answer) => answer.wrong.length === 0).length +
-        (wrongOptions.length === 0 ? 1 : 0);
-      setScore(questions.length > 0 ? Math.round((firstTryCount / questions.length) * 100) : 0);
-      // questionIndex can't be stale here: any navigation cancels this timer first, and pausing blocks navigation
-      startFeedbackTimer(() => {
-        if (questionIndex >= (questions.length || 8)) {
-          setFlowStage("game_finished");
-        } else {
-          goToQuestion(questionIndex + 1);
-        }
-      }, FEEDBACK_MS);
-    } else {
-      setAnswerStatus("wrong");
-      setWrongOptions((prev) => [...prev, selectedOption]);
-      // wrongOptions is still the old list here, so build this question's picks so far
-      const wrongSoFar = [...wrongOptions, selectedOption];
-      const nextLives = Math.max(0, lives - 1);
-      setLives(nextLives);
-      // Hide the popover on its own; nextLives because lives is still the old value here
-      startFeedbackTimer(() => {
-        setSelectedAnswer(null);
-        setAnswerStatus(null);
-        if (nextLives <= 0) {
-          // Saved here rather than on the click: a saved answer enables Next, which would let the
-          // player leave and cancel this game-over timer while the popover is still up
-          setAnswers((prev) => ({ ...prev, [questionIndex]: { correct: null, wrong: wrongSoFar } }));
-          setFlowStage("game_finished");
-        }
-      }, FEEDBACK_MS);
     }
   };
 
@@ -1118,7 +935,6 @@ export default function Home() {
     cancelFeedbackTimer();
     setShowExitModal(false);
     setIsPaused(false);
-    setAppState("home");
     setFlowStage("dashboard");
     setIsExpanded(false);
     setAuthoritativeAttempt(null);
@@ -1148,14 +964,12 @@ export default function Home() {
 
   // Start the same level over from question 1 (Restart mid-game and Play Again on the end screen)
   const restartGame = (questions: PublicGameQuestion[], attempt: GameAttempt) => {
-    resultsSavedRef.current = false;
     setRestartCount((count) => count + 1);
     setBackendQuestions(questions);
     setAuthoritativeAttempt(attempt);
     setScore(attempt.score);
     setLives(attempt.livesRemaining);
     goToQuestion(1);
-    setAnswers({});
     setIsPaused(false);
     setOverlayInitiatedPause(false);
     setFlowStage("active_game");
@@ -1205,10 +1019,6 @@ export default function Home() {
     setIsColorActive(false);
     setIsLinksActive(false);
     setIsSpeechActive(false);
-  };
-
-  const formatNoteLabel = (note: string): string => {
-    return note.replace("#", "♯").replace("b", "♭");
   };
 
   return (
@@ -1639,13 +1449,6 @@ export default function Home() {
 
                         {/* Options Matrix */}
                         <div className="keyboard-matrix-wrapper">
-                          {
-                            /*
-                              Use each game's Options components if present,
-                              else use JSON Multiple Choice Options if present,
-                              else fallback to full keyboard
-                            */
-                          }
                           {currentBackendQuestion ? (
                             <BackendGameOptions
                               key={currentBackendQuestion.attemptQuestionId}
@@ -1659,127 +1462,8 @@ export default function Home() {
                               onClearReading={() => setBlankLetters({})}
                               onAnswer={(answer) => void handleBackendAnswer(answer)}
                             />
-                          ) : selectedGameKey === "math" ? (
-                            <MathOptions
-                              key={`${restartCount}-${questionIndex}`}
-                              handleOptionClick={handleAnswerSubmit}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                            />
-                          ) : selectedGameKey === "note" ? (
-                            <NoteOptions
-                              handleOptionClick={handleAnswerSubmit}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                              level={selectedLevel ?? "easy"}
-                            />
-                          ) : selectedGameKey === "chord" ? (
-                            <ChordOptions
-                              handleOptionClick={handleAnswerSubmit}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                              level={selectedLevel ?? "easy"}
-                            />
-                          ) : selectedGameKey === "key" ? (
-                            <KeyOptions
-                              handleOptionClick={handleAnswerSubmit}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                            />
-                          ) : selectedGameKey === "major-minor" ? (
-                            <MajorMinorOptions
-                              handleOptionClick={handleAnswerSubmit}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                            />
-                          ) : selectedGameKey === "ledger" ? (
-                            <LedgerOptions
-                              handleOptionClick={handleAnswerSubmit}
-                              level={selectedLevel ?? "easy"}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                            />
-                          ) : selectedGameKey === "scale" ? (
-                            <ScaleOptions
-                              key={`${restartCount}-${questionIndex}`}
-                              handleOptionClick={handleAnswerSubmit}
-                              level={selectedLevel ?? "easy"}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                            />
-                          ) : selectedGameKey === "interval" ? (
-                            <IntervalOptions
-                              handleOptionClick={handleAnswerSubmit}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                            />
-                          ) : selectedGameKey === "reading" ? (
-                            <ReadingOptions
-                              key={`${restartCount}-${questionIndex}`}
-                              handleOptionClick={handleAnswerSubmit}
-                              wrongOptions={savedAnswer?.wrong ?? wrongOptions}
-                              correctOption={savedAnswer?.correct ?? reviewCorrectAnswer ?? (answerStatus === "correct" ? selectedAnswer : null)}
-                              locked={optionsLocked}
-                              answer={readingAnswer}
-                              hasLetters={Object.keys(blankLetters).length > 0}
-                              onClear={() => setBlankLetters({})}
-                            />
-                          ) : currentQuestion?.options && currentQuestion.options.length > 0 ? (
-                            <div
-                              className="options-grid"
-                              style={{
-                                display: "grid",
-                                gridTemplateColumns: "repeat(2, 1fr)",
-                                gap: "10px",
-                                width: "100%",
-                              }}
-                            >
-                              {currentQuestion.options.map((option) => {
-                                const isSelected = selectedAnswer === option;
-                                let btnClass = "grid-note-btn";
-                                if (isSelected) {
-                                  btnClass += answerStatus === "correct" ? " correct" : " wrong";
-                                }
-                                return (
-                                  <button
-                                    key={option}
-                                    className={btnClass}
-                                    onClick={() => handleAnswerSubmit(option)}
-                                  >
-                                    {option}
-                                  </button>
-                                );
-                              })}
-                            </div>
                           ) : (
-                            <div className="keyboard-grid">
-                              {FULL_NOTE_ROWS.map((row) =>
-                                row.map((note) => {
-                                  const isSelected = selectedAnswer === note;
-                                  let btnClass = "grid-note-btn";
-                                  if (isSelected) {
-                                    btnClass += answerStatus === "correct" ? " correct" : " wrong";
-                                  }
-                                  return (
-                                    <button
-                                      key={note}
-                                      className={btnClass}
-                                      onClick={() => handleAnswerSubmit(note)}
-                                    >
-                                      {formatNoteLabel(note)}
-                                    </button>
-                                  );
-                                })
-                              )}
-                            </div>
+                            <p role="status">Loading question...</p>
                           )}
                         </div>
                       </DndContext>
@@ -1864,7 +1548,11 @@ export default function Home() {
                         <button
                           className="nav-arrow"
                           onClick={() => goToQuestion(Math.min(totalQuestionCount, questionIndex + 1))}
-                          disabled={questionIndex >= totalQuestionCount || (!isReviewing && !savedAnswer) || isPaused}
+                          disabled={
+                            questionIndex >= totalQuestionCount ||
+                            (!isReviewing && currentBackendQuestion?.resolution.status !== "resolved") ||
+                            isPaused
+                          }
                         >
                           <img src={nextIcon} alt="Next Page" className="nav-icon next" />
                         </button>
