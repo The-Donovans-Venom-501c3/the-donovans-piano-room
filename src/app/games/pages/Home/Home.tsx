@@ -58,6 +58,7 @@ import {
   type PublicGameQuestion,
   type GameAnswer,
   type ReplaceActiveAttempt,
+  type GameAttemptReviewResponse,
 } from "@/lib/api/gamesService";
 import { ApiError } from "@/lib/api/api";
 
@@ -282,6 +283,9 @@ export default function Home() {
   const startIdempotencyKeyRef = useRef<string | null>(null);
   const startRequestInFlightRef = useRef(false);
   const [backendQuestions, setBackendQuestions] = useState<PublicGameQuestion[]>([]);
+  const [attemptReview, setAttemptReview] = useState<GameAttemptReviewResponse | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [answerPending, setAnswerPending] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [answerRetryAvailable, setAnswerRetryAvailable] = useState(false);
@@ -649,6 +653,9 @@ export default function Home() {
   const currentBackendQuestion = backendQuestions.find(
     (question) => question.ordinal === questionIndex,
   );
+  const currentReviewedQuestion = attemptReview?.questions.find(
+    (question) => question.ordinal === questionIndex,
+  );
   const legacyCurrentQuestion =
     questions.length > 0 ? questions[(questionIndex - 1) % questions.length] : null;
   const currentQuestion: Question | null = currentBackendQuestion
@@ -926,6 +933,7 @@ export default function Home() {
       setAnswerStatus(response.correct ? "correct" : "wrong");
 
       if (response.attempt.status === "completed" || response.attempt.status === "failed") {
+        void loadCatalog();
         startFeedbackTimer(() => setFlowStage("game_finished"), FEEDBACK_MS);
       } else if (response.correct) {
         startFeedbackTimer(() => goToQuestion(response.attempt.currentQuestionOrdinal), FEEDBACK_MS);
@@ -1010,9 +1018,34 @@ export default function Home() {
   };
 
   // Review mode: the game screen with every question read-only, starting from the first
-  const startReview = () => {
-    goToQuestion(1);
-    setFlowStage("reviewing");
+  const startReview = async () => {
+    if (!authoritativeAttempt) return;
+    setReviewLoading(true);
+    setReviewError(null);
+    try {
+      const review = await gamesApi.getAttemptReview(authoritativeAttempt.id);
+      setAttemptReview(review);
+      setAuthoritativeAttempt(review.attempt);
+      setScore(review.attempt.score);
+      setLives(review.attempt.livesRemaining);
+      setBackendQuestions(review.questions.map((question) => ({
+        attemptQuestionId: question.attemptQuestionId,
+        ordinal: question.ordinal,
+        sourceDifficulty: question.sourceDifficulty,
+        prompt: question.prompt,
+        answerInput: question.answerInput,
+        resolution: {
+          status: question.resolutionStatus,
+          submittedWrongAnswers: question.wrongAnswers,
+        },
+      })));
+      goToQuestion(1);
+      setFlowStage("reviewing");
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : "Review could not be loaded.");
+    } finally {
+      setReviewLoading(false);
+    }
   };
 
   const backToResults = () => {
@@ -1619,6 +1652,7 @@ export default function Home() {
                               gameType={selectedGameKey}
                               answerInput={currentBackendQuestion.answerInput}
                               wrongAnswers={currentBackendQuestion.resolution.submittedWrongAnswers}
+                              correctAnswer={currentReviewedQuestion?.correctAnswer ?? null}
                               locked={optionsLocked}
                               readingAnswer={readingAnswer}
                               readingHasLetters={Object.keys(blankLetters).length > 0}
