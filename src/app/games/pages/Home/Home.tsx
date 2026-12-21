@@ -56,6 +56,7 @@ import {
   type GameAttempt,
   type GamesCatalogResponse,
   type PublicGameQuestion,
+  type GameAnswer,
   type ReplaceActiveAttempt,
 } from "@/lib/api/gamesService";
 import { ApiError } from "@/lib/api/api";
@@ -281,6 +282,9 @@ export default function Home() {
   const startIdempotencyKeyRef = useRef<string | null>(null);
   const startRequestInFlightRef = useRef(false);
   const [backendQuestions, setBackendQuestions] = useState<PublicGameQuestion[]>([]);
+  const [answerPending, setAnswerPending] = useState(false);
+  const [answerError, setAnswerError] = useState<string | null>(null);
+  const answerIdempotencyKeyRef = useRef<string | null>(null);
 
   const loadCatalog = useCallback(async () => {
     setCatalogStatus("loading");
@@ -723,7 +727,7 @@ export default function Home() {
   // Backend questions are now rendered from their public metadata. Phase 5 replaces this
   // temporary guard with answer-request pending state when authoritative submission is connected.
   const optionsLocked =
-    !!currentBackendQuestion ||
+    answerPending ||
     isReviewing ||
     !!savedAnswer ||
     answerStatus === "wrong" ||
@@ -807,7 +811,81 @@ export default function Home() {
     setQuestionIndex(index);
   };
 
+  const handleBackendAnswer = async (answer: GameAnswer) => {
+    if (!currentBackendQuestion || !authoritativeAttempt || answerPending || isPaused) return;
+
+    setAnswerPending(true);
+    setAnswerError(null);
+    const idempotencyKey = answerIdempotencyKeyRef.current ?? createGamesIdempotencyKey();
+    answerIdempotencyKeyRef.current = idempotencyKey;
+    try {
+      const response = await gamesApi.submitAnswer(
+        authoritativeAttempt.id,
+        {
+          attemptQuestionId: currentBackendQuestion.attemptQuestionId,
+          expectedStateVersion: authoritativeAttempt.stateVersion,
+          answer,
+        },
+        { idempotencyKey },
+      );
+
+      answerIdempotencyKeyRef.current = null;
+      setAuthoritativeAttempt(response.attempt);
+      setScore(response.attempt.score);
+      setLives(response.attempt.livesRemaining);
+      setBackendQuestions((previous) => previous.map((question) =>
+        question.attemptQuestionId === response.questionResolution.attemptQuestionId
+          ? { ...question, resolution: response.questionResolution }
+          : question,
+      ));
+
+      const selectedLabel = answer.kind === "choice"
+        ? currentBackendQuestion.answerInput.kind === "choice"
+          ? currentBackendQuestion.answerInput.options.find((option) => option.id === answer.optionId)?.label ?? answer.optionId
+          : answer.optionId
+        : answer.kind === "scale"
+          ? `${currentBackendQuestion.answerInput.kind === "scale" ? currentBackendQuestion.answerInput.rootOptions.find((option) => option.id === answer.rootOptionId)?.label ?? answer.rootOptionId : answer.rootOptionId} ${currentBackendQuestion.answerInput.kind === "scale" ? currentBackendQuestion.answerInput.qualityOptions.find((option) => option.id === answer.qualityOptionId)?.label ?? answer.qualityOptionId : answer.qualityOptionId}`
+          : answer.kind === "numeric" ? answer.value : answer.values.join(",");
+      setSelectedAnswer(selectedLabel);
+      setAnswerStatus(response.correct ? "correct" : "wrong");
+
+      if (response.attempt.status === "completed" || response.attempt.status === "failed") {
+        startFeedbackTimer(() => setFlowStage("game_finished"), FEEDBACK_MS);
+      } else if (response.correct) {
+        startFeedbackTimer(() => goToQuestion(response.attempt.currentQuestionOrdinal), FEEDBACK_MS);
+      } else {
+        setWrongOptions((previous) => [...previous, selectedLabel]);
+        startFeedbackTimer(() => {
+          setSelectedAnswer(null);
+          setAnswerStatus(null);
+        }, FEEDBACK_MS);
+      }
+    } catch (error) {
+      if (error instanceof ApiError && isGameAttempt(error.currentAttempt)) {
+        setAuthoritativeAttempt(error.currentAttempt);
+        setScore(error.currentAttempt.score);
+        setLives(error.currentAttempt.livesRemaining);
+      }
+      setAnswerError(error instanceof Error ? error.message : "We couldn't submit that answer.");
+      answerIdempotencyKeyRef.current = null;
+    } finally {
+      setAnswerPending(false);
+    }
+  };
+
   const handleAnswerSubmit = (selectedOption: string) => {
+    if (currentBackendQuestion) {
+      const answerInput = currentBackendQuestion.answerInput;
+      if (answerInput.kind === "choice") {
+        const option = answerInput.options.find((item) => item.label === selectedOption || item.id === selectedOption);
+        if (option) void handleBackendAnswer({ kind: "choice", optionId: option.id });
+      } else if (answerInput.kind === "numeric") {
+        void handleBackendAnswer({ kind: "numeric", value: selectedOption });
+      } else if (answerInput.kind === "letters") {
+        void handleBackendAnswer({ kind: "letters", values: selectedOption.split(",") });
+      }
+      return;
+    }
     if (answerStatus !== null || !currentQuestion || savedAnswer || isReviewing || isPaused) return;
 
     const expectedAnswer = currentQuestion.correctOption || currentQuestion.answer;
@@ -1218,6 +1296,15 @@ export default function Home() {
               ) : (
                 <>
                   {/* Answer Callout Overlays (pinned to the card's bottom-left corner) */}
+                  {answerError && (
+                    <div className="callout-overlay wrong-overlay" role="alert">
+                      <div className="popover-card">
+                        <p className="popover-title">Answer wasn&apos;t confirmed.</p>
+                        <p className="popover-sub">{answerError}</p>
+                        <button type="button" onClick={() => setAnswerError(null)}>Dismiss</button>
+                      </div>
+                    </div>
+                  )}
                   {answerStatus === "wrong" && (
                     <div className="callout-overlay wrong-overlay">
                       <div className="popover-card">
@@ -1390,7 +1477,7 @@ export default function Home() {
                               readingAnswer={readingAnswer}
                               readingHasLetters={Object.keys(blankLetters).length > 0}
                               onClearReading={() => setBlankLetters({})}
-                              onAnswer={() => undefined}
+                              onAnswer={(answer) => void handleBackendAnswer(answer)}
                             />
                           ) : selectedGameKey === "math" ? (
                             <MathOptions
