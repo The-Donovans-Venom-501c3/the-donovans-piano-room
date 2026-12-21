@@ -284,7 +284,13 @@ export default function Home() {
   const [backendQuestions, setBackendQuestions] = useState<PublicGameQuestion[]>([]);
   const [answerPending, setAnswerPending] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
-  const answerIdempotencyKeyRef = useRef<string | null>(null);
+  const [answerRetryAvailable, setAnswerRetryAvailable] = useState(false);
+  const pendingAnswerRef = useRef<{
+    answer: GameAnswer;
+    idempotencyKey: string;
+    attemptId: string;
+    attemptQuestionId: string;
+  } | null>(null);
 
   const loadCatalog = useCallback(async () => {
     setCatalogStatus("loading");
@@ -326,6 +332,9 @@ export default function Home() {
   const feedbackEndsAtRef = useRef<number>(0);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [lifecyclePending, setLifecyclePending] = useState(false);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
+  const [overlayInitiatedPause, setOverlayInitiatedPause] = useState(false);
 
   // Modal Control States
   const [showExitModal, setShowExitModal] = useState<boolean>(false);
@@ -397,6 +406,24 @@ export default function Home() {
 
   // Game Active Timer
   const [timerSeconds, setTimerSeconds] = useGameTimer(isGameRunning);
+  const [serverClockNow, setServerClockNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!authoritativeAttempt || authoritativeAttempt.status !== "in_progress") {
+      setServerClockNow(Date.now());
+      return;
+    }
+    const timer = setInterval(() => setServerClockNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [authoritativeAttempt]);
+
+  const displayTimerSeconds = authoritativeAttempt
+    ? Math.floor((authoritativeAttempt.activeDurationMs + (
+        authoritativeAttempt.status === "in_progress"
+          ? Math.max(0, serverClockNow - Date.parse(authoritativeAttempt.serverTime))
+          : 0
+      )) / 1000)
+    : timerSeconds;
 
   useEffect(() => {
     if (
@@ -484,12 +511,12 @@ export default function Home() {
     setHighScores((all) => {
       const prev = all[key];
       const beatsPrevious =
-        !prev || score > prev.score || (score === prev.score && timerSeconds < prev.timeSeconds);
+        !prev || score > prev.score || (score === prev.score && displayTimerSeconds < prev.timeSeconds);
 
       if (!beatsPrevious) return all;
       return {
         ...all,
-        [key]: { score, timeSeconds: timerSeconds, date: new Date().toISOString() },
+        [key]: { score, timeSeconds: displayTimerSeconds, date: new Date().toISOString() },
       };
     });
     // Finishing with lives left completes the level and can set a fastest time; a later
@@ -499,8 +526,8 @@ export default function Home() {
 
       setFastestTimes((all) => {
         const prevTime = all[key];
-        if (prevTime !== undefined && prevTime <= timerSeconds) return all;
-        return { ...all, [key]: timerSeconds };
+        if (prevTime !== undefined && prevTime <= displayTimerSeconds) return all;
+        return { ...all, [key]: displayTimerSeconds };
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -728,6 +755,7 @@ export default function Home() {
   // temporary guard with answer-request pending state when authoritative submission is connected.
   const optionsLocked =
     answerPending ||
+    (!!currentBackendQuestion && !answerError) ||
     isReviewing ||
     !!savedAnswer ||
     answerStatus === "wrong" ||
@@ -789,17 +817,53 @@ export default function Home() {
     }, ms);
   };
 
-  // Pausing stops the popover timer too; resuming restarts it with whatever time it had left
-  const togglePause = () => {
+  const runLifecycleMutation = async (
+    operation: "pause" | "continue" | "abandon" | "restart",
+  ) => {
+    if (!authoritativeAttempt || lifecyclePending) return null;
+    setLifecyclePending(true);
+    setLifecycleError(null);
+    const idempotencyKey = createGamesIdempotencyKey();
+    try {
+      const response = operation === "pause"
+        ? await gamesApi.pauseAttempt(authoritativeAttempt.id, authoritativeAttempt.stateVersion, { idempotencyKey })
+        : operation === "continue"
+          ? await gamesApi.continueAttempt(authoritativeAttempt.id, authoritativeAttempt.stateVersion, { idempotencyKey })
+          : operation === "abandon"
+            ? await gamesApi.abandonAttempt(authoritativeAttempt.id, authoritativeAttempt.stateVersion, { idempotencyKey })
+            : await gamesApi.restartAttempt(authoritativeAttempt.id, authoritativeAttempt.stateVersion, { idempotencyKey });
+      setAuthoritativeAttempt(response.attempt);
+      setScore(response.attempt.score);
+      setLives(response.attempt.livesRemaining);
+      return response;
+    } catch (error) {
+      if (error instanceof ApiError && isGameAttempt(error.currentAttempt)) {
+        setAuthoritativeAttempt(error.currentAttempt);
+        setScore(error.currentAttempt.score);
+        setLives(error.currentAttempt.livesRemaining);
+        setIsPaused(error.currentAttempt.status === "paused");
+      }
+      setLifecycleError(error instanceof Error ? error.message : "Game state could not be updated.");
+      return null;
+    } finally {
+      setLifecyclePending(false);
+    }
+  };
+
+  // Pausing stops feedback locally only after backend confirms the pause.
+  const togglePause = async () => {
+    if (!authoritativeAttempt) return;
     if (!isPaused && feedbackTimeoutRef.current) {
       clearTimeout(feedbackTimeoutRef.current);
       feedbackTimeoutRef.current = null;
-      // Keep the action; save the time left where the end time was
       feedbackEndsAtRef.current = Math.max(0, feedbackEndsAtRef.current - Date.now());
-    } else if (isPaused && feedbackActionRef.current) {
+    }
+    const response = await runLifecycleMutation(isPaused ? "continue" : "pause");
+    if (!response) return;
+    if (isPaused && feedbackActionRef.current) {
       startFeedbackTimer(feedbackActionRef.current, feedbackEndsAtRef.current);
     }
-    setIsPaused((prev) => !prev);
+    setIsPaused(response.attempt.status === "paused");
   };
 
   // Every question change goes through here so per-question state never carries over
@@ -816,20 +880,32 @@ export default function Home() {
 
     setAnswerPending(true);
     setAnswerError(null);
-    const idempotencyKey = answerIdempotencyKeyRef.current ?? createGamesIdempotencyKey();
-    answerIdempotencyKeyRef.current = idempotencyKey;
+    const existingPending = pendingAnswerRef.current;
+    const pending = existingPending &&
+      existingPending.attemptId === authoritativeAttempt.id &&
+      existingPending.attemptQuestionId === currentBackendQuestion.attemptQuestionId &&
+      JSON.stringify(existingPending.answer) === JSON.stringify(answer)
+      ? existingPending
+      : {
+          answer,
+          idempotencyKey: createGamesIdempotencyKey(),
+          attemptId: authoritativeAttempt.id,
+          attemptQuestionId: currentBackendQuestion.attemptQuestionId,
+        };
+    pendingAnswerRef.current = pending;
     try {
       const response = await gamesApi.submitAnswer(
         authoritativeAttempt.id,
         {
           attemptQuestionId: currentBackendQuestion.attemptQuestionId,
           expectedStateVersion: authoritativeAttempt.stateVersion,
-          answer,
+          answer: pending.answer,
         },
-        { idempotencyKey },
+        { idempotencyKey: pending.idempotencyKey },
       );
 
-      answerIdempotencyKeyRef.current = null;
+      pendingAnswerRef.current = null;
+      setAnswerRetryAvailable(false);
       setAuthoritativeAttempt(response.attempt);
       setScore(response.attempt.score);
       setLives(response.attempt.livesRemaining);
@@ -861,13 +937,15 @@ export default function Home() {
         }, FEEDBACK_MS);
       }
     } catch (error) {
+      const uncertain = !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
       if (error instanceof ApiError && isGameAttempt(error.currentAttempt)) {
         setAuthoritativeAttempt(error.currentAttempt);
         setScore(error.currentAttempt.score);
         setLives(error.currentAttempt.livesRemaining);
       }
       setAnswerError(error instanceof Error ? error.message : "We couldn't submit that answer.");
-      answerIdempotencyKeyRef.current = null;
+      setAnswerRetryAvailable(uncertain);
+      if (!uncertain) pendingAnswerRef.current = null;
     } finally {
       setAnswerPending(false);
     }
@@ -989,55 +1067,104 @@ export default function Home() {
   };
 
   // Exit Modal Actions
-  const triggerExitGame = () => {
+  const triggerExitGame = async () => {
+    if (authoritativeAttempt?.status === "in_progress") {
+      const response = await runLifecycleMutation("pause");
+      if (!response) return;
+      setOverlayInitiatedPause(true);
+      setIsPaused(true);
+    }
     setShowExitModal(true);
   };
 
-  const confirmExitGame = () => {
+  const confirmExitGame = async () => {
+    if (authoritativeAttempt && ["ready", "in_progress", "paused"].includes(authoritativeAttempt.status)) {
+      const response = await runLifecycleMutation("abandon");
+      if (!response) return;
+    }
     cancelFeedbackTimer();
     setShowExitModal(false);
+    setIsPaused(false);
     setAppState("home");
     setFlowStage("dashboard");
     setIsExpanded(false);
+    setAuthoritativeAttempt(null);
+    setBackendQuestions([]);
     void loadCatalog();
   };
 
-  const keepPlayingExit = () => {
+  const keepPlayingExit = async () => {
     setShowExitModal(false);
+    if (overlayInitiatedPause) {
+      const response = await runLifecycleMutation("continue");
+      if (response) setIsPaused(false);
+      setOverlayInitiatedPause(false);
+    }
   };
 
   // Restart Modal Actions
-  const triggerRestartGame = () => {
+  const triggerRestartGame = async () => {
+    if (authoritativeAttempt?.status === "in_progress") {
+      const response = await runLifecycleMutation("pause");
+      if (!response) return;
+      setOverlayInitiatedPause(true);
+      setIsPaused(true);
+    }
     setShowRestartModal(true);
   };
 
   // Start the same level over from question 1 (Restart mid-game and Play Again on the end screen)
-  const restartGame = () => {
+  const restartGame = (questions: PublicGameQuestion[], attempt: GameAttempt) => {
     resultsSavedRef.current = false;
     setRestartCount((count) => count + 1);
-    setScore(0);
-    setLives(3);
+    setBackendQuestions(questions);
+    setAuthoritativeAttempt(attempt);
+    setScore(attempt.score);
+    setLives(attempt.livesRemaining);
     goToQuestion(1);
     setAnswers({});
-    setTimerSeconds(0);
     setIsPaused(false);
+    setOverlayInitiatedPause(false);
     setFlowStage("active_game");
   };
 
-  const confirmRestartGame = () => {
-    setShowRestartModal(false);
-    restartGame();
+  const confirmRestartGame = async () => {
+    if (!authoritativeAttempt || lifecyclePending) return;
+    setLifecyclePending(true);
+    setLifecycleError(null);
+    try {
+      const response = await gamesApi.restartAttempt(
+        authoritativeAttempt.id,
+        authoritativeAttempt.stateVersion,
+        { idempotencyKey: createGamesIdempotencyKey() },
+      );
+      if (!response.questions.length) throw new Error("Restart returned no questions.");
+      setAuthoritativeAttempt(response.attempt);
+      setScore(response.attempt.score);
+      setLives(response.attempt.livesRemaining);
+      restartGame(response.questions, response.attempt);
+      setShowRestartModal(false);
+    } catch (error) {
+      setLifecycleError(error instanceof Error ? error.message : "The game could not be restarted.");
+    } finally {
+      setLifecyclePending(false);
+    }
   };
 
-  const keepPlayingRestart = () => {
+  const keepPlayingRestart = async () => {
     setShowRestartModal(false);
+    if (overlayInitiatedPause) {
+      const response = await runLifecycleMutation("continue");
+      if (response) setIsPaused(false);
+      setOverlayInitiatedPause(false);
+    }
   };
 
   // A fresh game of the same level, with a new set of questions (Restart keeps the current set)
   const playAgain = () => {
     if (!selectedLevel) return;
-    setQuestions(getQuestions(selectedGameKey, selectedLevel as Level) || []);
-    restartGame();
+    setFlowStage("levels");
+    void createAttemptForLevel({ level: selectedLevel, idempotencyKey: createGamesIdempotencyKey() });
   };
 
   const handleResetAccessibility = () => {
@@ -1296,12 +1423,31 @@ export default function Home() {
               ) : (
                 <>
                   {/* Answer Callout Overlays (pinned to the card's bottom-left corner) */}
+                  {lifecycleError && (
+                    <div className="callout-overlay wrong-overlay" role="alert">
+                      <div className="popover-card">
+                        <p className="popover-title">Game state wasn&apos;t updated.</p>
+                        <p className="popover-sub">{lifecycleError}</p>
+                        <button type="button" onClick={() => setLifecycleError(null)}>Dismiss</button>
+                      </div>
+                    </div>
+                  )}
                   {answerError && (
                     <div className="callout-overlay wrong-overlay" role="alert">
                       <div className="popover-card">
                         <p className="popover-title">Answer wasn&apos;t confirmed.</p>
                         <p className="popover-sub">{answerError}</p>
-                        <button type="button" onClick={() => setAnswerError(null)}>Dismiss</button>
+                        {answerRetryAvailable && pendingAnswerRef.current ? (
+                          <button
+                            type="button"
+                            disabled={answerPending}
+                            onClick={() => void handleBackendAnswer(pendingAnswerRef.current!.answer)}
+                          >
+                            {answerPending ? "Retrying..." : "Retry answer"}
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => setAnswerError(null)}>Dismiss</button>
+                        )}
                       </div>
                     </div>
                   )}
@@ -1612,7 +1758,7 @@ export default function Home() {
                         <div className="game-stat timer-block">
                           <span className="stat-label">Timer</span>
                           <img src={timerIcon} alt="Timer" className="stat-icon" />
-                          <span className="stat-value">{formatTime(timerSeconds)}</span>
+                          <span className="stat-value">{formatTime(displayTimerSeconds)}</span>
                         </div>
                         {/* SCORE Section */}
                         <div className="game-stat score-block">
@@ -1651,7 +1797,7 @@ export default function Home() {
                         </div>
                       ) : (
                         <div className="game-action-buttons">
-                          <button className="action-circle-btn" onClick={togglePause}>
+                          <button className="action-circle-btn" onClick={() => void togglePause()} disabled={lifecyclePending}>
                             <img
                               src={isPaused ? resumeIcon : pauseIcon}
                               alt={isPaused ? "Resume" : "Pause"}
