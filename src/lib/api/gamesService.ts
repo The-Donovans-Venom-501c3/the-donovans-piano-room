@@ -259,6 +259,24 @@ export interface GamesMutationOptions {
 
 export const createGamesIdempotencyKey = (): string => crypto.randomUUID();
 
+export const isGameAttempt = (value: unknown): value is GameAttempt => {
+  if (typeof value !== "object" || value === null) return false;
+
+  const attempt = value as Partial<GameAttempt>;
+  return (
+    typeof attempt.id === "string" &&
+    typeof attempt.gameType === "string" &&
+    typeof attempt.level === "string" &&
+    typeof attempt.status === "string" &&
+    typeof attempt.stateVersion === "number" &&
+    typeof attempt.score === "number" &&
+    typeof attempt.livesRemaining === "number" &&
+    typeof attempt.currentQuestionOrdinal === "number" &&
+    typeof attempt.totalQuestionCount === "number" &&
+    typeof attempt.activeDurationMs === "number"
+  );
+};
+
 const attemptPath = (attemptId: string, operation: string): string =>
   `${BASE}/attempts/${encodeURIComponent(attemptId)}/${operation}`;
 

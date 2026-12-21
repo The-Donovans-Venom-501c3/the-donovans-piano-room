@@ -385,6 +385,31 @@ $roboto-font: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI'
   flex-direction: column;
   gap: 2.3rem 1.25rem;
   animation: fadeIn 600ms ease-out both;
+
+  .attempt-setup-status {
+    margin: -0.5rem 0 0;
+    color: #6f219e;
+    font-family: $roboto-font;
+    font-size: 1.6rem;
+    font-weight: 600;
+    text-align: center;
+  }
+}
+
+.game-start-status {
+  position: absolute;
+  left: 50%;
+  bottom: 3rem;
+  z-index: 3;
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #6f219e;
+  font-family: $roboto-font;
+  font-size: 1.2rem;
+  font-weight: 700;
+  translate: -50% 0;
 }
 
 /* ============================================================

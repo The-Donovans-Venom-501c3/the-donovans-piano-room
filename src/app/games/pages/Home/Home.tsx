@@ -48,10 +48,16 @@ import ScaleOptions from "../../components/QuizSection/Options/ScaleOptions/Scal
 import GamesTabSwitcher, { type GamesTab } from "@/components/games/GamesTabSwitcher/GamesTabSwitcher";
 import GameBreakIntro from "@/components/games/GameBreakIntro";
 import {
+  createGamesIdempotencyKey,
   gamesApi,
+  isGameAttempt,
   type GameCatalogLevel,
+  type GameAttempt,
   type GamesCatalogResponse,
+  type PublicGameQuestion,
+  type ReplaceActiveAttempt,
 } from "@/lib/api/gamesService";
+import { ApiError } from "@/lib/api/api";
 
 import "./Home.scss";
 
@@ -192,6 +198,14 @@ type GameFlowStage =
   | "game_finished"
   | "reviewing";
 
+type AttemptSetupStatus = "idle" | "creating" | "ready" | "starting" | "started";
+
+interface PendingCreateAttempt {
+  level: DifficultyLevel;
+  replaceActiveAttempt?: ReplaceActiveAttempt;
+  idempotencyKey: string;
+}
+
 // The level a finished game unlocks next; Hard is the last one
 const NEXT_LEVEL: Record<DifficultyLevel, DifficultyLevel | null> = {
   easy: "medium",
@@ -256,6 +270,16 @@ export default function Home() {
   const [catalog, setCatalog] = useState<GamesCatalogResponse | null>(null);
   const [catalogStatus, setCatalogStatus] = useState<"loading" | "ready" | "error">("loading");
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [authoritativeAttempt, setAuthoritativeAttempt] = useState<GameAttempt | null>(null);
+  const [attemptSetupStatus, setAttemptSetupStatus] = useState<AttemptSetupStatus>("idle");
+  const [attemptSetupError, setAttemptSetupError] = useState<string | null>(null);
+  const [attemptErrorOperation, setAttemptErrorOperation] = useState<"create" | "start" | null>(null);
+  const [conflictingAttempt, setConflictingAttempt] = useState<GameAttempt | null>(null);
+  const [introComplete, setIntroComplete] = useState(false);
+  const pendingCreateAttemptRef = useRef<PendingCreateAttempt | null>(null);
+  const startIdempotencyKeyRef = useRef<string | null>(null);
+  const startRequestInFlightRef = useRef(false);
+  const backendQuestionsRef = useRef<PublicGameQuestion[]>([]);
 
   const loadCatalog = useCallback(async () => {
     setCatalogStatus("loading");
@@ -348,7 +372,7 @@ export default function Home() {
         timer = setTimeout(() => setFlowStage("stage_start_3"), 1200);
         break;
       case "stage_start_3":
-        timer = setTimeout(() => setFlowStage("active_game"), 1200);
+        timer = setTimeout(() => setIntroComplete(true), 1200);
         break;
       default:
         break;
@@ -368,6 +392,70 @@ export default function Home() {
 
   // Game Active Timer
   const [timerSeconds, setTimerSeconds] = useGameTimer(isGameRunning);
+
+  useEffect(() => {
+    if (
+      flowStage !== "stage_start_3" ||
+      !introComplete ||
+      attemptSetupStatus !== "ready" ||
+      attemptErrorOperation === "start" ||
+      !authoritativeAttempt ||
+      startRequestInFlightRef.current
+    ) {
+      return;
+    }
+
+    startRequestInFlightRef.current = true;
+    setAttemptSetupStatus("starting");
+    const idempotencyKey =
+      startIdempotencyKeyRef.current ?? createGamesIdempotencyKey();
+    startIdempotencyKeyRef.current = idempotencyKey;
+
+    void gamesApi
+      .startAttempt(authoritativeAttempt.id, authoritativeAttempt.stateVersion, {
+        idempotencyKey,
+      })
+      .then((response) => {
+        if (response.questions.length === 0) {
+          throw new Error("The backend started the game without returning any questions.");
+        }
+
+        setAuthoritativeAttempt(response.attempt);
+        backendQuestionsRef.current = response.questions;
+        setScore(response.attempt.score);
+        setLives(response.attempt.livesRemaining);
+        setAttemptSetupStatus("started");
+        setAttemptSetupError(null);
+        setAttemptErrorOperation(null);
+        setFlowStage("active_game");
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.code) {
+          startIdempotencyKeyRef.current = null;
+          if (isGameAttempt(error.currentAttempt)) {
+            setAuthoritativeAttempt(error.currentAttempt);
+          }
+        }
+        setAttemptSetupStatus("ready");
+        setAttemptErrorOperation("start");
+        setAttemptSetupError(
+          error instanceof Error
+            ? error.message
+            : "We couldn't start this game. Please try again.",
+        );
+      })
+      .finally(() => {
+        startRequestInFlightRef.current = false;
+      });
+  }, [
+    attemptErrorOperation,
+    attemptSetupStatus,
+    authoritativeAttempt,
+    flowStage,
+    introComplete,
+    setLives,
+    setScore,
+  ]);
 
   // true once this game's results are saved, so Review → back to results doesn't save them again
   const resultsSavedRef = useRef<boolean>(false);
@@ -426,6 +514,78 @@ export default function Home() {
     }
   }, [questions, questionIndex]);
 
+  const selectedCatalogGame = catalog?.games.find((game) => game.gameType === selectedGameKey);
+  const selectedCatalogLevels = selectedCatalogGame?.levels ?? [];
+
+  const createAttemptForLevel = async (pendingAttempt: PendingCreateAttempt) => {
+    pendingCreateAttemptRef.current = pendingAttempt;
+    setAttemptSetupStatus("creating");
+    setAttemptSetupError(null);
+    setAttemptErrorOperation(null);
+
+    try {
+      const response = await gamesApi.createAttempt(
+        {
+          gameType: selectedGameKey,
+          level: pendingAttempt.level,
+          ...(pendingAttempt.replaceActiveAttempt
+            ? { replaceActiveAttempt: pendingAttempt.replaceActiveAttempt }
+            : {}),
+        },
+        { idempotencyKey: pendingAttempt.idempotencyKey },
+      );
+
+      const loadedQuestions = getQuestions(selectedGameKey, pendingAttempt.level as Level) || [];
+      setQuestions(loadedQuestions);
+      setAuthoritativeAttempt(response.attempt);
+      backendQuestionsRef.current = [];
+      startIdempotencyKeyRef.current = null;
+      pendingCreateAttemptRef.current = null;
+      setConflictingAttempt(null);
+      setAttemptSetupStatus("ready");
+      resultsSavedRef.current = false;
+      setLevelState(pendingAttempt.level);
+      setSelectedLevel(pendingAttempt.level);
+      setLoadingState("loading");
+      setQuizState("quiz");
+      setScore(response.attempt.score);
+      setLives(response.attempt.livesRemaining);
+      goToQuestion(1);
+      setAnswers({});
+      setTimerSeconds(0);
+      setIsPaused(false);
+      setIntroComplete(false);
+      setFlowStage("loading_screen");
+    } catch (error) {
+      setAttemptSetupStatus("idle");
+
+      if (
+        error instanceof ApiError &&
+        error.code === "ACTIVE_ATTEMPT_EXISTS" &&
+        isGameAttempt(error.currentAttempt)
+      ) {
+        setConflictingAttempt(error.currentAttempt);
+        setAttemptSetupError(null);
+        setAttemptErrorOperation(null);
+        return;
+      }
+
+      if (error instanceof ApiError && error.code && pendingCreateAttemptRef.current) {
+        pendingCreateAttemptRef.current = {
+          ...pendingCreateAttemptRef.current,
+          idempotencyKey: createGamesIdempotencyKey(),
+        };
+      }
+
+      setAttemptErrorOperation("create");
+      setAttemptSetupError(
+        error instanceof Error
+          ? error.message
+          : "We couldn't create this game. Please try again.",
+      );
+    }
+  };
+
   const handleSelectGame = (gameKey: GameType, title: string) => {
     if (catalogStatus !== "ready" || !catalog?.games.some((game) => game.gameType === gameKey)) {
       return;
@@ -437,28 +597,20 @@ export default function Home() {
     setSelectedAnswer(null);
     setAnswerStatus(null);
     setWrongOptions([]);
+    setAttemptSetupError(null);
+    setAttemptErrorOperation(null);
+    setConflictingAttempt(null);
     setFlowStage("banner");
   };
 
   const handleSelectLevel = (level: DifficultyLevel) => {
     if (!selectedCatalogLevels.find((catalogLevel) => catalogLevel.level === level)?.unlocked) return;
+    if (attemptSetupStatus === "creating" || attemptSetupStatus === "starting") return;
 
-    // Load dynamic questions from questions.ts utility
-    const loadedQuestions = getQuestions(selectedGameKey, level as Level) || [];
-    setQuestions(loadedQuestions);
-
-    resultsSavedRef.current = false;
-    setLevelState(level);
-    setSelectedLevel(level);
-    setLoadingState("loading");
-    setQuizState("quiz");
-    setScore(0);
-    setLives(3);
-    goToQuestion(1);
-    setAnswers({});
-    setTimerSeconds(0);
-    setIsPaused(false);
-    setFlowStage("loading_screen");
+    void createAttemptForLevel({
+      level,
+      idempotencyKey: createGamesIdempotencyKey(),
+    });
   };
 
   const currentQuestion =
@@ -557,8 +709,6 @@ export default function Home() {
   //   console.log("currentQuestion", questionIndex, currentQuestion);
   // }, [questionIndex, currentQuestion]);
 
-  const selectedCatalogGame = catalog?.games.find((game) => game.gameType === selectedGameKey);
-  const selectedCatalogLevels = selectedCatalogGame?.levels ?? [];
   const easyLevel = selectedCatalogLevels.find((level) => level.level === "easy");
   const mediumLevel = selectedCatalogLevels.find((level) => level.level === "medium");
   const hardLevel = selectedCatalogLevels.find((level) => level.level === "hard");
@@ -677,6 +827,52 @@ export default function Home() {
   const backToResults = () => {
     goToQuestion(1);
     setFlowStage("game_finished");
+  };
+
+  const cancelAttemptConflict = () => {
+    setConflictingAttempt(null);
+    pendingCreateAttemptRef.current = null;
+  };
+
+  const replaceConflictingAttempt = () => {
+    const pendingAttempt = pendingCreateAttemptRef.current;
+    if (!pendingAttempt || !conflictingAttempt) return;
+
+    setConflictingAttempt(null);
+    void createAttemptForLevel({
+      level: pendingAttempt.level,
+      replaceActiveAttempt: {
+        attemptId: conflictingAttempt.id,
+        expectedStateVersion: conflictingAttempt.stateVersion,
+      },
+      idempotencyKey: createGamesIdempotencyKey(),
+    });
+  };
+
+  const retryAttemptSetup = () => {
+    if (attemptErrorOperation === "create") {
+      const pendingAttempt = pendingCreateAttemptRef.current;
+      if (pendingAttempt) void createAttemptForLevel(pendingAttempt);
+      return;
+    }
+
+    if (attemptErrorOperation === "start") {
+      setAttemptSetupError(null);
+      setAttemptErrorOperation(null);
+      setAttemptSetupStatus("ready");
+    }
+  };
+
+  const cancelAttemptSetup = () => {
+    setAttemptSetupError(null);
+    setAttemptErrorOperation(null);
+    setAttemptSetupStatus("idle");
+    pendingCreateAttemptRef.current = null;
+    startIdempotencyKeyRef.current = null;
+    setAuthoritativeAttempt(null);
+    backendQuestionsRef.current = [];
+    setIntroComplete(false);
+    setFlowStage("levels");
   };
 
   // Exit Modal Actions
@@ -854,6 +1050,11 @@ export default function Home() {
                     lockedHint="Complete Medium to unlock"
                     onSelect={handleSelectLevel}
                   />
+                  {attemptSetupStatus === "creating" && (
+                    <p className="attempt-setup-status" role="status" aria-live="polite">
+                      Creating your game...
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -900,6 +1101,11 @@ export default function Home() {
       {flowStage === "stage_start_3" && (
         <div className="games-enter-stage">
           <img src={musicStandDeskview} alt="Music Stand Deskview" className="stage-banner-img" />
+          {(attemptSetupStatus === "starting" || introComplete) && !attemptSetupError && (
+            <p className="game-start-status" role="status" aria-live="polite">
+              Starting your game...
+            </p>
+          )}
         </div>
       )}
 
@@ -1412,6 +1618,56 @@ export default function Home() {
                   Reset All Changes
                 </button>
                 <p className="profile-note">*Save your accessibility preferences in your profile</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EXISTING ATTEMPT CONFLICT */}
+      {conflictingAttempt && (
+        <div className="confirmation-modal-backdrop">
+          <div className="confirmation-modal-card" role="dialog" aria-modal="true" aria-labelledby="attempt-conflict-title">
+            <button className="close-x-btn" onClick={cancelAttemptConflict} aria-label="Cancel starting a new game">
+              ✕
+            </button>
+            <div className="modal-content">
+              <img src={cryingCat} alt="Crying Cat Mascot" className="crying-cat-img" />
+              <h2 className="modal-title" id="attempt-conflict-title">You already have a game in progress.</h2>
+              <p className="modal-desc">
+                Starting this game will replace your unfinished {conflictingAttempt.level} game.
+              </p>
+              <div className="modal-actions">
+                <button className="outline-action-btn" onClick={cancelAttemptConflict}>
+                  Cancel
+                </button>
+                <button className="primary-action-btn" onClick={replaceConflictingAttempt}>
+                  Start Over
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE / START ERROR */}
+      {attemptSetupError && (
+        <div className="confirmation-modal-backdrop">
+          <div className="confirmation-modal-card" role="dialog" aria-modal="true" aria-labelledby="attempt-error-title">
+            <button className="close-x-btn" onClick={cancelAttemptSetup} aria-label="Close game start error">
+              ✕
+            </button>
+            <div className="modal-content">
+              <img src={cryingCat} alt="Crying Cat Mascot" className="crying-cat-img" />
+              <h2 className="modal-title" id="attempt-error-title">We couldn&apos;t start your game.</h2>
+              <p className="modal-desc">{attemptSetupError}</p>
+              <div className="modal-actions">
+                <button className="outline-action-btn" onClick={cancelAttemptSetup}>
+                  Cancel
+                </button>
+                <button className="primary-action-btn" onClick={retryAttemptSetup}>
+                  Try Again
+                </button>
               </div>
             </div>
           </div>
