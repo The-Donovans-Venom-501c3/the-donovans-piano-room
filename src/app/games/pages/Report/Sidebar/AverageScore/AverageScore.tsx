@@ -1,19 +1,17 @@
 import "./AverageScore.scss";
 // import InfoButton from "../InfoButton/InfoButton";
-import { useAtomValue } from "jotai";
-import { scoreSummaryAtom } from "@/utils/stores";
 
 interface AverageScoreProps {
   isHelpOpen: boolean;
   onOpenHelp: (opener: HTMLElement) => void;
+  averageScore: number | null;
 }
 
 export default function AverageScore({
   isHelpOpen,
-  onOpenHelp
+  onOpenHelp,
+  averageScore,
 }: AverageScoreProps) {
-  const { total, count } = useAtomValue(scoreSummaryAtom);
-  const average = count > 0 ? Math.round(total / count) : undefined;
 
   return (
     <section className="score-block">
@@ -25,9 +23,9 @@ export default function AverageScore({
         onClick={(event) => onOpenHelp(event.currentTarget)}
       /> */}
       <p className="score font-montserrat">
-        {average !== undefined ? (
+        {averageScore !== null ? (
           <>
-            {average}
+            {averageScore}
             <span className="sr-only"> out of 100</span>
           </>
         ) : (
