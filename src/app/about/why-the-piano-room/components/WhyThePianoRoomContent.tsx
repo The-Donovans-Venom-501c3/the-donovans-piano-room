@@ -3,7 +3,7 @@ import Link from "next/link";
 import React from "react";
 import HeroBox from "@/app/about/components/HeroBox";
 
-const features = [
+const cards = [
   {
     icon: "/about/why-the-piano-room/IconCalendar.svg",
     title: "Practice at home, on your schedule",
@@ -32,7 +32,7 @@ const features = [
 
 export default function WhyThePianoRoomContent() {
   return (
-    <div className="flex flex-col gap-[20px] mb-[55px]">
+    <div className="flex flex-col gap-[20px] mb-[20px]">
       <HeroBox
         title="Learn piano online, the way that works for you"
         imageSrc="/about/why-the-piano-room/CharacterCrescendoSpotlight.svg"
@@ -54,13 +54,13 @@ export default function WhyThePianoRoomContent() {
         role="list"
         className="grid grid-cols-1 gap-x-[30px] gap-y-[20px] mx-[20px] tablet:grid-cols-2"
       >
-        {features.map((feature) => (
+        {cards.map((card) => (
           <li
-            key={feature.title}
-            className={`flex items-start gap-[20px] rounded-[12px] border bg-[#FEF8EE] p-[20px] ${feature.colors}`}
+            key={card.title}
+            className={`flex items-start gap-[20px] rounded-[12px] border bg-[#FEF8EE] p-[20px] ${card.colors}`}
           >
             <Image
-              src={feature.icon}
+              src={card.icon}
               width={45}
               height={45}
               alt=""
@@ -68,10 +68,10 @@ export default function WhyThePianoRoomContent() {
             />
             <div className="flex flex-col gap-[8px]">
               <h3 className="font-roboto text-[24px] text-primary-purple">
-                {feature.title}
+                {card.title}
               </h3>
               <p className="font-roboto text-[16px] leading-[1.6] text-primary-black">
-                {feature.text}
+                {card.text}
               </p>
             </div>
           </li>

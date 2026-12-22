@@ -21,7 +21,7 @@ export default function OurMissionContent() {
         It is my unequivocal mission to ensure that music is universally accessible, so that no matter where you are, if you have desire to learn music, you will have access to learn.
       </QuoteCard>
 
-      <div className="flex items-center gap-[10px] rounded-[12px] border-2 border-primary-purple/20 bg-[#FBF5FF] p-[20px] shadow-[0_4px_4px_0_#ECD6FEB3] mx-[12px] mb-[55px]">
+      <div className="flex items-center gap-[10px] rounded-[12px] border-2 border-primary-purple/20 bg-[#FBF5FF] p-[20px] shadow-[0_4px_4px_0_#ECD6FEB3] mx-[12px] mb-[20px]">
         <Image
           src="/about/our-mission/CharacterAllegroGrinning.svg"
           width={90}

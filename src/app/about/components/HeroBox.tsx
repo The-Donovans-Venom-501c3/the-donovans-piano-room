@@ -6,12 +6,14 @@ export default function HeroBox({
   imageSrc,
   imageWidth,
   imageHeight,
+  imageClassName = "",
   children,
 }: {
   title: string;
   imageSrc: string;
   imageWidth: number;
   imageHeight: number;
+  imageClassName?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -27,7 +29,7 @@ export default function HeroBox({
         width={imageWidth}
         height={imageHeight}
         alt=""
-        className="shrink-0"
+        className={`shrink-0 ${imageClassName}`}
       />
     </div>
   );
