@@ -1,0 +1,38 @@
+import Image from "next/image";
+import React from "react";
+import QuoteCard from "@/app/about/components/QuoteCard";
+import HeroBox from "@/app/about/components/HeroBox";
+
+export default function OurMissionContent() {
+  return (
+    <div className="flex flex-col gap-[20px]">
+      <HeroBox
+        title="Music lessons for anyone who wants to learn"
+        imageSrc="/about/our-mission/CharacterMelodyDancing.svg"
+        imageWidth={176}
+        imageHeight={203}
+      >
+        <p className="font-roboto text-[22px] text-primary-gray">
+          Great musicians are everywhere. The money to pay for lessons is not, and The Donovan&apos;s Piano Room was built to change that. We teach piano and music online, and we make it free for families who qualify.
+        </p>
+      </HeroBox>
+
+      <QuoteCard>
+        It is my unequivocal mission to ensure that music is universally accessible, so that no matter where you are, if you have desire to learn music, you will have access to learn.
+      </QuoteCard>
+
+      <div className="flex items-center gap-[10px] rounded-[12px] border-2 border-primary-purple/20 bg-[#FBF5FF] p-[20px] shadow-[0_4px_4px_0_#ECD6FEB3] mx-[12px] mb-[20px]">
+        <Image
+          src="/about/our-mission/CharacterAllegroGrinning.svg"
+          width={90}
+          height={64}
+          alt=""
+          className="shrink-0"
+        />
+        <p className="font-roboto text-[22px] text-primary-black">
+          We are part of The Donovan&apos;s Venom, a 501(c)(3) nonprofit founded in 2014. That is how we keep music lessons free for the kids and seniors who need it most. No one should miss out on music because of the price tag.
+        </p>
+      </div>
+    </div>
+  );
+}
