@@ -19,11 +19,10 @@ export const mazeCharacters: {
   winkingSrc: string;
   winkingWidth: number;
   winkingHeight: number;
-  // The character artwork crying, shown at the quarter note (the wrong note).
-  // Only Crescendo has one so far; the others keep smiling.
-  cryingSrc?: string;
-  cryingWidth?: number;
-  cryingHeight?: number;
+  // The character artwork sad, shown at the quarter note (the wrong note)
+  sadSrc: string;
+  sadWidth: number;
+  sadHeight: number;
 }[] = [
   {
     id: "crescendo",
@@ -41,9 +40,9 @@ export const mazeCharacters: {
     winkingSrc: "/games/playroom/maze-game/CharacterCrescendoWinking.svg",
     winkingWidth: 32,
     winkingHeight: 34,
-    cryingSrc: "/games/playroom/maze-game/CharacterCrescendoCrying.svg",
-    cryingWidth: 242,
-    cryingHeight: 230,
+    sadSrc: "/games/playroom/maze-game/CharacterCrescendoSad.svg",
+    sadWidth: 271,
+    sadHeight: 291,
   },
   {
     id: "melody",
@@ -61,6 +60,9 @@ export const mazeCharacters: {
     winkingSrc: "/games/playroom/maze-game/CharacterMelodyWinking.svg",
     winkingWidth: 302,
     winkingHeight: 379,
+    sadSrc: "/games/playroom/maze-game/CharacterMelodySad.svg",
+    sadWidth: 302,
+    sadHeight: 379,
   },
   {
     id: "allegro",
@@ -78,5 +80,8 @@ export const mazeCharacters: {
     winkingSrc: "/games/playroom/maze-game/CharacterAllegroWinking.svg",
     winkingWidth: 304,
     winkingHeight: 215,
+    sadSrc: "/games/playroom/maze-game/CharacterAllegroSad.svg",
+    sadWidth: 311,
+    sadHeight: 220,
   },
 ];

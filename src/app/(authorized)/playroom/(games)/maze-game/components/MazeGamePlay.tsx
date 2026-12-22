@@ -55,7 +55,7 @@ export default function MazeGamePlay({
   const [isMoving, setIsMoving] = useState(false);
   const [facingLeft, setFacingLeft] = useState(false);
   const [hasNote, setHasNote] = useState(false);
-  // Stopped at the quarter note without the whole note: the mascot cries and the big mascot reminds the player
+  // Stopped at the quarter note without the whole note: the mascot looks sad and the big mascot reminds the player
   const [atQuarterNote, setAtQuarterNote] = useState(false);
   // The whole note fact shows from the first move until the mascot grabs the whole note
   const [hasMoved, setHasMoved] = useState(false);
@@ -136,17 +136,14 @@ export default function MazeGamePlay({
   const info = mazeCharacters.find(({ id }) => id === character);
   if (!info) return null;
 
-  // Characters without crying artwork keep smiling at the quarter note
-  const crying =
-    atQuarterNote && info.cryingSrc && info.cryingWidth && info.cryingHeight
-      ? { src: info.cryingSrc, width: info.cryingWidth, height: info.cryingHeight }
-      : null;
   // Which of the big mascot's bubbles is showing
   const bubble = atQuarterNote ? "reminder" : hasMoved && !hasNote ? "fact" : null;
 
   const walkerImage = hasNote
     ? { src: info.winkingSrc, width: info.winkingWidth, height: info.winkingHeight }
-    : crying ?? { src: info.smilingSrc, width: info.smilingWidth, height: info.smilingHeight };
+    : atQuarterNote
+      ? { src: info.sadSrc, width: info.sadWidth, height: info.sadHeight }
+      : { src: info.smilingSrc, width: info.smilingWidth, height: info.smilingHeight };
 
   return (
     <>
@@ -217,7 +214,7 @@ export default function MazeGamePlay({
             alt={info.name}
             width={walkerImage.width}
             height={walkerImage.height}
-            className={`maze-play__walker-image${crying ? " maze-play__walker-image--crying" : ""}${facingLeft ? " maze-play__walker-image--left" : ""}`}
+            className={`maze-play__walker-image${facingLeft ? " maze-play__walker-image--left" : ""}`}
           />
           {hasNote && (
             <Image

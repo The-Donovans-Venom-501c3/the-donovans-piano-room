@@ -696,20 +696,8 @@ $reminder-positions: (
     width: 100%;
     height: auto;
 
-    // CharacterCrescendoCrying.svg has empty space on its left (about a sixth of its width),
-    // so it's drawn wider and pulled left to line the cat up with the smiling one
-    &--crying {
-      width: 120%;
-      margin-left: -20%;
-    }
-
     &--left {
       transform: scaleX(-1);
-    }
-
-    // Flipped, the empty space is on the right, so no pull is needed
-    &--crying.maze-play__walker-image--left {
-      margin-left: 0;
     }
   }
 
