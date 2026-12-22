@@ -9,6 +9,7 @@ import type {
 } from "@/lib/api/gamesService";
 import MathOptions from "./MathOptions/MathOptions";
 import ReadingOptions from "./ReadingOptions/ReadingOptions";
+import "./Options.scss";
 
 const NOTE_ORDER = ["c", "d", "e", "f", "g", "a", "b"];
 
