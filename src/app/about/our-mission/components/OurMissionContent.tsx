@@ -1,27 +1,21 @@
 import Image from "next/image";
 import React from "react";
 import QuoteCard from "@/app/about/components/QuoteCard";
+import HeroBox from "@/app/about/components/HeroBox";
 
 export default function OurMissionContent() {
   return (
     <div className="flex flex-col gap-[20px]">
-      <div className="flex items-start justify-between gap-[77px] bg-tertiary-yellow rounded-[12px] py-[30px] pl-[20px] pr-[42px]">
-        <div className="flex flex-col gap-[16px]">
-          <h2 className="font-montserrat text-6xl font-semibold text-primary-brown 3xl:text-7xl 4xl:text-8xl">
-            Music lessons for anyone who wants to learn
-          </h2>
-          <p className="font-roboto text-[22px] text-primary-gray">
-            Great musicians are everywhere. The money to pay for lessons is not, and The Donovan&apos;s Piano Room was built to change that. We teach piano and music online, and we make it free for families who qualify.
-          </p>
-        </div>
-        <Image
-          src="/about/our-mission/CharacterMelodyDancing.svg"
-          width={176}
-          height={203}
-          alt=""
-          className="shrink-0"
-        />
-      </div>
+      <HeroBox
+        title="Music lessons for anyone who wants to learn"
+        imageSrc="/about/our-mission/CharacterMelodyDancing.svg"
+        imageWidth={176}
+        imageHeight={203}
+      >
+        <p className="font-roboto text-[22px] text-primary-gray">
+          Great musicians are everywhere. The money to pay for lessons is not, and The Donovan&apos;s Piano Room was built to change that. We teach piano and music online, and we make it free for families who qualify.
+        </p>
+      </HeroBox>
 
       <QuoteCard>
         It is my unequivocal mission to ensure that music is universally accessible, so that no matter where you are, if you have desire to learn music, you will have access to learn.

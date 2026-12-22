@@ -4,7 +4,7 @@ import QuoteCard from "@/app/about/components/QuoteCard";
 
 export default function MeetTheDonovanContent() {
   return (
-    <div className="flex flex-col gap-[20px] mb-[55px]">
+    <div className="flex flex-col gap-[20px] mb-[34px]">
       <div className="flex items-start justify-between gap-[77px] px-[20px] pt-[30px]">
         <div className="flex flex-col gap-[24px]">
           <h2 className="font-montserrat text-6xl font-semibold text-primary-brown 3xl:text-7xl 4xl:text-8xl">
