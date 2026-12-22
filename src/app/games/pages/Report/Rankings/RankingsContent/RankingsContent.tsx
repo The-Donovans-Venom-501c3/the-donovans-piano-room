@@ -2,6 +2,7 @@ import { useState } from "react";
 import "./RankingsContent.scss";
 import RankingsPodium from "./RankingsPodium/RankingsPodium";
 import type { SelectGameHandler } from "@/app/games/types";
+import type { GamesReportResponse } from "@/lib/api/gamesService";
 
 const tabs = [
   { key: "most-played", label: "Most played" },
@@ -13,9 +14,10 @@ export type RankingsTab = (typeof tabs)[number]["key"];
 
 interface RankingsContentProps {
   onSelectGame: SelectGameHandler;
+  report: GamesReportResponse;
 }
 
-export default function RankingsContent({ onSelectGame }: RankingsContentProps) {
+export default function RankingsContent({ onSelectGame, report }: RankingsContentProps) {
   const [activeTab, setActiveTab] = useState<RankingsTab>("most-played");
 
   return (
@@ -37,6 +39,7 @@ export default function RankingsContent({ onSelectGame }: RankingsContentProps) 
         key={activeTab}
         activeTab={activeTab}
         onSelectGame={onSelectGame}
+        report={report}
       />
     </div>
   );
