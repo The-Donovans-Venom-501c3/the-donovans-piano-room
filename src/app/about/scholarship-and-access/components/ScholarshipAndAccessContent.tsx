@@ -58,6 +58,7 @@ export default function ScholarshipAndAccessContent() {
         imageWidth={463}
         imageHeight={96}
         imageClassName="self-center"
+        wideTitle
       >
         <p className="font-roboto text-[22px] text-primary-gray">
           A full year of lessons and materials is valued at $239, free for those who qualify.

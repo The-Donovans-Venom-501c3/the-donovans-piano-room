@@ -7,6 +7,7 @@ export default function HeroBox({
   imageWidth,
   imageHeight,
   imageClassName = "",
+  wideTitle = false,
   children,
 }: {
   title: string;
@@ -14,14 +15,19 @@ export default function HeroBox({
   imageWidth: number;
   imageHeight: number;
   imageClassName?: string;
+  wideTitle?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-[77px] bg-tertiary-yellow rounded-[12px] py-[30px] pl-[20px] pr-[42px]">
-      <div className="flex flex-col gap-[16px]">
-        <h2 className="font-montserrat text-6xl font-semibold text-primary-brown 3xl:text-7xl 4xl:text-8xl">
-          {title}
-        </h2>
+    <div className="grid grid-cols-[1fr_auto] grid-rows-[auto_1fr] items-start gap-x-[77px] gap-y-[16px] bg-tertiary-yellow rounded-[12px] py-[30px] pl-[20px] pr-[42px]">
+      <h2
+        className={`font-montserrat text-6xl font-semibold text-primary-brown 3xl:text-7xl 4xl:text-8xl ${
+          wideTitle ? "col-span-2" : ""
+        }`}
+      >
+        {title}
+      </h2>
+      <div className="col-start-1 flex flex-col gap-[16px]">
         {children}
       </div>
       <Image
@@ -29,7 +35,9 @@ export default function HeroBox({
         width={imageWidth}
         height={imageHeight}
         alt=""
-        className={`shrink-0 ${imageClassName}`}
+        className={`col-start-2 ${
+          wideTitle ? "row-start-2" : "row-span-2 row-start-1"
+        } ${imageClassName}`}
       />
     </div>
   );
