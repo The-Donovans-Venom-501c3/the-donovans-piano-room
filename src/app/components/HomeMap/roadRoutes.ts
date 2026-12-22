@@ -8,7 +8,7 @@ export type Point = { x: number; y: number };
 /** Car's idle/home spot: the center of the roundabout. */
 export const HOME: Point = { x: 52.29, y: 39.62 };
 
-export type DestinationHref = "/shop" | "/about/why-choose-us" | "/games";
+export type DestinationHref = "/shop" | "/about" | "/games";
 
 export interface BuildingHitBox {
   href: DestinationHref;
@@ -25,7 +25,7 @@ export interface BuildingHitBox {
 
 export const BUILDING_HIT_BOXES: BuildingHitBox[] = [
   { href: "/shop", label: "Bookstore", box: { left: 39.6, top: 15.59, width: 11.17, height: 10.34 } },
-  { href: "/about/why-choose-us", label: "About", box: { left: 67.08, top: 26.93, width: 8.28, height: 8.22 } },
+  { href: "/about", label: "About", box: { left: 67.08, top: 26.93, width: 8.28, height: 8.22 } },
   { href: "/games", label: "Games", box: { left: 29.25, top: 46.49, width: 7.36, height: 17.89 } },
 ];
 
@@ -40,7 +40,7 @@ export const ROUTES: Record<DestinationHref, Point[]> = {
     { x: 45.17, y: 27.68 },
     { x: 45.18, y: 25.93 }, // Bookstore
   ],
-  "/about/why-choose-us": [
+  "/about": [
     HOME,
     { x: 57.0, y: 39.75 }, // roundabout east entry
     { x: 71.22, y: 39.75 }, // About junction

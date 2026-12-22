@@ -56,6 +56,11 @@ const nextConfig = {
         destination: '/shop/:path*',
         permanent: true,
       },
+      {
+        source: '/about',
+        destination: '/about/our-mission',
+        permanent: false,
+      },
     ];
   },
 };

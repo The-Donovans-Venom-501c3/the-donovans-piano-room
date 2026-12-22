@@ -181,10 +181,10 @@ export default function Home() {
 
             {/* About Link */}
             <Link
-              href="/about/why-choose-us"
+              href="/about"
               onClick={(e) => {
                 e.preventDefault();
-                carRef.current?.driveTo("/about/why-choose-us");
+                carRef.current?.driveTo("/about");
               }}
             >
               <button className="absolute font-mountains font-bold left-[60%] top-[26%] -translate-x-1/2 -translate-y-1/2 xl:text-[28px] sm:max-md:text-[16px] md:max-lg:text-[18px] lg:max-xl:text-[20px] xl:max-2xl:text-[26px] text-green-accent hover:text-gray-200 z-10">
