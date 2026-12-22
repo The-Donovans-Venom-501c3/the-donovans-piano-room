@@ -1,8 +1,27 @@
-import Image from "next/image";
 import React from "react";
 import HeroBox from "@/app/about/components/HeroBox";
+import ImageCardGrid, {
+  type ImageCardData,
+} from "@/app/about/components/ImageCardGrid";
 
-const cards = [
+const APPLY_URL =
+  "https://docs.google.com/forms/d/e/1FAIpQLSczYBC5tnRZcjjTBN4J4BXEDxO-8NuM1ZuNlfR4z9heXk3T6w/viewform";
+
+function ApplyLink({ className = "" }: { className?: string }) {
+  return (
+    <a
+      href={APPLY_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`rounded-full bg-primary-purple py-[12px] text-center font-roboto text-[16px] font-bold text-white ${className}`}
+    >
+      Apply now
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+const cards: ImageCardData[] = [
   {
     image: "/about/scholarship-and-access/WhatYouGet.svg",
     title: "What you get",
@@ -28,26 +47,9 @@ const cards = [
     image: "/about/scholarship-and-access/HowToApply.svg",
     title: "How to apply",
     text: <>Fill out a short intake form. It only takes a few minutes.</>,
-    showApply: true,
+    action: <ApplyLink className="mt-[10px] w-full" />,
   },
 ];
-
-const APPLY_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSczYBC5tnRZcjjTBN4J4BXEDxO-8NuM1ZuNlfR4z9heXk3T6w/viewform";
-
-function ApplyLink({ className = "" }: { className?: string }) {
-  return (
-    <a
-      href={APPLY_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`rounded-full bg-primary-purple py-[12px] text-center font-roboto text-[16px] font-bold text-white ${className}`}
-    >
-      Apply now
-      <span className="sr-only"> (opens in a new tab)</span>
-    </a>
-  );
-}
 
 export default function ScholarshipAndAccessContent() {
   return (
@@ -66,32 +68,7 @@ export default function ScholarshipAndAccessContent() {
         <ApplyLink className="self-start px-[48px]" />
       </HeroBox>
 
-      <ul
-        role="list"
-        className="grid grid-cols-1 gap-[20px] mx-[20px] tablet:grid-cols-2 laptop:grid-cols-4"
-      >
-        {cards.map((card) => (
-          <li
-            key={card.title}
-            className="flex flex-col gap-[15px] rounded-[12px] border-[3px] border-primary-purple/40 px-[10px] pt-[10px] pb-[20px] shadow-[0_4px_4px_0_#DDB5FD]"
-          >
-            <Image
-              src={card.image}
-              width={234}
-              height={122}
-              alt=""
-              className="h-auto w-full"
-            />
-            <h3 className="font-roboto text-[24px] text-primary-purple">
-              {card.title}
-            </h3>
-            <p className="font-roboto text-[16px] leading-[1.6] text-primary-black">
-              {card.text}
-            </p>
-            {card.showApply && <ApplyLink className="mt-[10px] w-full" />}
-          </li>
-        ))}
-      </ul>
+      <ImageCardGrid cards={cards} />
     </div>
   );
 }
