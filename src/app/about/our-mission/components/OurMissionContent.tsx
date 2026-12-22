@@ -1,5 +1,6 @@
 import Image from "next/image";
 import React from "react";
+import QuoteCard from "@/app/about/components/QuoteCard";
 
 export default function OurMissionContent() {
   return (
@@ -22,23 +23,9 @@ export default function OurMissionContent() {
         />
       </div>
 
-      <figure className="flex items-center gap-[24px] rounded-[12px] bg-white px-[24px] py-[24px] border-2 border-[#E2812733] shadow-[0_4px_4px_0_#F1AC6A66] mx-[12px]">
-        <Image
-          src="/about/our-mission/CharacterAllegroSinging.svg"
-          width={115}
-          height={68}
-          alt=""
-          className="shrink-0"
-        />
-        <div className="flex flex-col gap-[24px]">
-          <blockquote className="font-roboto text-[22px] text-primary-black">
-            It is my unequivocal mission to ensure that music is universally accessible, so that no matter where you are, if you have desire to learn music, you will have access to learn.
-          </blockquote>
-          <figcaption className="font-roboto text-[22px] text-primary-purple">
-            — The Donovan, CEO &amp; Founder
-          </figcaption>
-        </div>
-      </figure>
+      <QuoteCard>
+        It is my unequivocal mission to ensure that music is universally accessible, so that no matter where you are, if you have desire to learn music, you will have access to learn.
+      </QuoteCard>
 
       <div className="flex items-center gap-[10px] rounded-[12px] border-2 border-primary-purple/20 bg-[#FBF5FF] p-[20px] shadow-[0_4px_4px_0_#ECD6FEB3] mx-[12px] mb-[55px]">
         <Image
