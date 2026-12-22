@@ -240,6 +240,7 @@ export default function Home() {
   const startIdempotencyKeyRef = useRef<string | null>(null);
   const startRequestInFlightRef = useRef(false);
   const [backendQuestions, setBackendQuestions] = useState<PublicGameQuestion[]>([]);
+  const [confirmedAnswers, setConfirmedAnswers] = useState<Record<string, GameAnswer>>({});
   const [attemptReview, setAttemptReview] = useState<GameAttemptReviewResponse | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -482,6 +483,8 @@ export default function Home() {
 
       setAuthoritativeAttempt(response.attempt);
       setBackendQuestions([]);
+      setConfirmedAnswers({});
+      setAttemptReview(null);
       startIdempotencyKeyRef.current = null;
       pendingCreateAttemptRef.current = null;
       setConflictingAttempt(null);
@@ -567,6 +570,11 @@ export default function Home() {
     : null;
   const totalQuestionCount = backendQuestions.length;
   const isReviewing = flowStage === "reviewing";
+  const displayedAnswer = isReviewing
+    ? currentReviewedQuestion?.correctAnswer ?? null
+    : currentBackendQuestion
+      ? confirmedAnswers[currentBackendQuestion.attemptQuestionId] ?? null
+      : null;
 
   // Music is Reading draws its SVG inline, so hovering a blank can highlight the note tagged with the same data-blank
   const [readingSvg, setReadingSvg] = useState<string | null>(null);
@@ -619,16 +627,15 @@ export default function Home() {
       : 0;
   // A question that can't be changed anymore shows saved letters instead of the player's (which reset on every
   // question): answered right → that answer; in Review → the right answer
-  const savedReadingLetters = currentReviewedQuestion?.correctAnswer.kind === "letters"
-    ? currentReviewedQuestion.correctAnswer.values
+  const savedReadingLetters = displayedAnswer?.kind === "letters"
+    ? displayedAnswer.values
     : undefined;
   // The letter showing in each blank, lowercase (undefined while empty)
   const readingLetters = Array.from({ length: readingBlankCount }, (_, index) =>
     savedReadingLetters ? savedReadingLetters[index] : blankLetters[index]?.toLowerCase()
   );
   // Every blank turns green: just answered right, or showing a saved right answer
-  const readingShowsCorrect =
-    isReviewing && !!savedReadingLetters;
+  const readingShowsCorrect = !!savedReadingLetters;
   // What the Submit button sends: null until every blank has a letter
   const readingAnswer =
     readingBlankCount > 0 && readingLetters.every(Boolean) ? readingLetters.join(",") : null;
@@ -798,6 +805,12 @@ export default function Home() {
           ? { ...question, resolution: response.questionResolution }
           : question,
       ));
+      if (response.correct) {
+        setConfirmedAnswers((previous) => ({
+          ...previous,
+          [response.questionResolution.attemptQuestionId]: pending.answer,
+        }));
+      }
 
       const selectedLabel = answer.kind === "choice"
         ? currentBackendQuestion.answerInput.kind === "choice"
@@ -966,6 +979,8 @@ export default function Home() {
   const restartGame = (questions: PublicGameQuestion[], attempt: GameAttempt) => {
     setRestartCount((count) => count + 1);
     setBackendQuestions(questions);
+    setConfirmedAnswers({});
+    setAttemptReview(null);
     setAuthoritativeAttempt(attempt);
     setScore(attempt.score);
     setLives(attempt.livesRemaining);
@@ -1455,7 +1470,7 @@ export default function Home() {
                               gameType={selectedGameKey}
                               answerInput={currentBackendQuestion.answerInput}
                               wrongAnswers={currentBackendQuestion.resolution.submittedWrongAnswers}
-                              correctAnswer={currentReviewedQuestion?.correctAnswer ?? null}
+                              correctAnswer={displayedAnswer}
                               locked={optionsLocked}
                               readingAnswer={readingAnswer}
                               readingHasLetters={Object.keys(blankLetters).length > 0}

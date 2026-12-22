@@ -269,9 +269,7 @@ export default function BackendGameOptions({
             };
             const isWrong =
               !!selectedScaleRootId && wrongFingerprints.has(answerFingerprint(answer));
-            const isCorrect =
-              option.id === correctScale?.qualityOptionId &&
-              selectedScaleRootId === correctScale.rootOptionId;
+            const isCorrect = option.id === correctScale?.qualityOptionId;
 
             return (
               <button
