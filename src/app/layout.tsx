@@ -44,7 +44,7 @@ export default function RootLayout({
         <GoogleAnalytics />
         <Providers>
           <div className="fixed top-0 left-0 z-[60] w-full">
-            <ScholarshipBanner />
+            {false && <ScholarshipBanner />}
           </div>
           {children}
           <MobileWarningPopup />
