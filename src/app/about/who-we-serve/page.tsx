@@ -1,5 +1,5 @@
 import React from 'react';
-import WhoWeServeContent from './components/who-we-serve-content';
+import WhoWeServeContent from './components/WhoWeServeContent';
 
 export default function Page() {
   return <WhoWeServeContent />;

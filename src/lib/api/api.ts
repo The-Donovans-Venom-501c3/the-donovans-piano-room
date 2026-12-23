@@ -168,16 +168,61 @@ export function clearApiCache() {
   responseCache.clear();
 }
 
+export interface ApiErrorDetail {
+  field: string;
+  code: string;
+  message: string;
+}
+
+export interface ApiErrorMetadata {
+  details?: ApiErrorDetail[];
+  requestId?: string;
+  currentAttempt?: unknown;
+  payload?: unknown;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
     public readonly code?: string,
+    public readonly metadata: ApiErrorMetadata = {},
   ) {
     super(message);
     this.name = "ApiError";
   }
+
+  get details(): ApiErrorDetail[] {
+    return this.metadata.details ?? [];
+  }
+
+  get requestId(): string | undefined {
+    return this.metadata.requestId;
+  }
+
+  get currentAttempt(): unknown {
+    return this.metadata.currentAttempt;
+  }
+
+  get payload(): unknown {
+    return this.metadata.payload;
+  }
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const readErrorDetails = (payload: Record<string, unknown>): ApiErrorDetail[] => {
+  if (!Array.isArray(payload.details)) return [];
+
+  return payload.details.filter(
+    (detail): detail is ApiErrorDetail =>
+      isRecord(detail) &&
+      typeof detail.field === "string" &&
+      typeof detail.code === "string" &&
+      typeof detail.message === "string",
+  );
+};
 
 export async function apiRequest<T>(
   path: string,
@@ -265,15 +310,24 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
+    const errorPayload = isRecord(payload) ? payload : undefined;
     const message =
-      payload && typeof payload === "object" && "message" in payload
-        ? String((payload as { message: unknown }).message)
+      errorPayload && "message" in errorPayload
+        ? String(errorPayload.message)
         : `Request to ${path} failed with status ${response.status}`;
     const code =
-      payload && typeof payload === "object" && "code" in payload
-        ? String((payload as { code: unknown }).code)
+      errorPayload && typeof errorPayload.code === "string"
+        ? errorPayload.code
         : undefined;
-    throw new ApiError(message, response.status, code);
+    throw new ApiError(message, response.status, code, {
+      details: errorPayload ? readErrorDetails(errorPayload) : [],
+      requestId:
+        errorPayload && typeof errorPayload.requestId === "string"
+          ? errorPayload.requestId
+          : undefined,
+      currentAttempt: errorPayload?.currentAttempt,
+      payload,
+    });
   }
 
   // --- CACHE WRITE LAYER ---

@@ -76,11 +76,14 @@ body {
 /* --------------------------------------------------------------------------
    SCHOLARSHIP BANNER
    -------------------------------------------------------------------------- */
+/* The banner is hidden in `layout.tsx`, so it takes up no space.
+   To show it again, uncomment the values below and remove `0px`. */
 :root {
-  --banners-h: 3rem;   /* h-12 */
+  --banners-h: 0px;
+  /* --banners-h: 3rem; */ /* h-12 */
 }
-@media (min-width: 640px) {
+/* @media (min-width: 640px) {
   :root {
-    --banners-h: 3.5rem; /* sm:h-14 */
+    --banners-h: 3.5rem;
   }
-}
+} */ /* sm:h-14 */

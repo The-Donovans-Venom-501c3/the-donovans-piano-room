@@ -7,6 +7,7 @@ export default function MathOptions({
   wrongOptions = [],
   correctOption = null,
   locked = false,
+  maximumLength = 2,
 }: {
   handleOptionClick: OptionClickHandler;
   wrongOptions?: string[];
@@ -14,6 +15,7 @@ export default function MathOptions({
   correctOption?: string | null;
   // Answers aren't accepted right now (question answered or Wrong popover up), so every button is disabled
   locked?: boolean;
+  maximumLength?: number;
 }) {
   const [enteredValue, setEnteredValue] = useState<string>("");
   // Set by Submit, so the next digit starts a new number instead of adding to the wrong one
@@ -48,7 +50,10 @@ export default function MathOptions({
   const handleNumClick = (digit: string) => {
     const startNew = startNewRef.current;
     startNewRef.current = false;
-    setEnteredValue((prev) => (startNew || prev === "0" ? digit : prev + digit));
+    setEnteredValue((prev) => {
+      const next = startNew || prev === "0" ? digit : prev + digit;
+      return next.slice(0, maximumLength);
+    });
     flashDisplay();
   };
 

@@ -42,7 +42,7 @@ export default function Navbar5({ page }: { page: string }) {
             <Link
               className="text-primary-purple hover:text-[#E98427] active:text-[#Da6a1c] text-xl 2xl:text-3xl font-bold flex items-center relative"
               style={navigationPages.about === page ? highlightLink : {}}
-              href="/about/why-choose-us"
+              href="/about"
             >
               <p>ABOUT</p>
               {navigationPages.about === page && displayBorder()}

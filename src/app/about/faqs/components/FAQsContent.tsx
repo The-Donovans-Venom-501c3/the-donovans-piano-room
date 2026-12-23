@@ -2,9 +2,46 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import React from "react";
+import React, { useState } from "react";
 import QuestionAndAnswer from "./QuestionAndAnswer";
+import VideoDialog from "./VideoDialog";
 import "./FAQsContent.css";
+
+const SIGN_UP_VIDEO_ID = "D34IjmJke1A";
+const SIGN_UP_VIDEO_TITLE = "How to sign up for The Donovan’s Piano Room";
+
+function SignUpVideo() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        aria-label={`Play video: ${SIGN_UP_VIDEO_TITLE}`}
+        className="block overflow-hidden rounded-[12px]"
+      >
+        <Image
+          src="/about/FAQs/SignUpVideoThumbnail.png"
+          width={170}
+          height={117}
+          alt=""
+        />
+      </button>
+
+      {isOpen && (
+        <VideoDialog
+          videoId={SIGN_UP_VIDEO_ID}
+          title={SIGN_UP_VIDEO_TITLE}
+          posterSrc="/about/FAQs/SignUpVideo.png"
+          posterWidth={1284}
+          posterHeight={724}
+          onClose={() => setIsOpen(false)}
+        />
+      )}
+    </>
+  );
+}
 
 const faqsList: { question: string; answer: React.ReactNode }[] = [
   {
@@ -18,6 +55,15 @@ const faqsList: { question: string; answer: React.ReactNode }[] = [
         </p>
         <br />
         <p>Our Employer Identification Number (EIN) is 27-3996051.</p>
+      </>
+    ),
+  },
+  {
+    question: "How do I sign up for The Donovan’s Piano Room?",
+    answer: (
+      <>
+        <br />
+        <SignUpVideo />
       </>
     ),
   },
@@ -268,7 +314,7 @@ export default function FAQsContent() {
   return (
     <div className="flex h-full flex-col items-center justify-center overflow-auto">
       <div className="h-[82%] w-[90%]">
-        <h4 className="text-center font-montserrat text-6xl font-semibold text-secondary-brown 3xl:text-7xl 4xl:text-8xl">
+        <h4 className="text-center font-montserrat text-6xl font-semibold text-secondary-brown 3xl:text-7xl 4xl:text-8xl mt-[55px]">
           Your questions, answered.
         </h4>
         <div className="mt-6 flex flex-col justify-between w-full lg:flex-row">

@@ -53,7 +53,7 @@ export default function Navbar6({ page }: { page: string }) {
           <Link
             className="relative flex items-center text-xl font-bold text-[#F0D454] hover:text-[#E98427] active:text-[#Da6a1c] 2xl:text-3xl"
             style={navigationPages.about === page ? highlightLink : {}}
-            href="/about/why-choose-us"
+            href="/about"
           >
             <p>ABOUT</p>
             {navigationPages.about === page && displayBorder()}

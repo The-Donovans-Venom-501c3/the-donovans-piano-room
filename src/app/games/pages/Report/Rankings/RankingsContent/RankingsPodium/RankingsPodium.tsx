@@ -8,12 +8,7 @@ import type {
   Level,
   LevelKey
 } from "@/app/games/types";
-import {
-  playCountsAtom,
-  fastestTimesAtom,
-  highScoresAtom
-} from "@/utils/stores";
-import { useAtomValue } from "jotai";
+import type { GamesReportResponse } from "@/lib/api/gamesService";
 
 const NoteIdentification = "/games/NoteIdentification.png";
 const ScaleIdentification = "/games/ScaleIdentification.png";
@@ -55,13 +50,11 @@ const formatTime = (totalSeconds: number) =>
 interface RankingsPodiumProps {
   activeTab: RankingsTab;
   onSelectGame: SelectGameHandler;
+  report: GamesReportResponse;
 }
 
-export default function RankingsPodium({ activeTab, onSelectGame }: RankingsPodiumProps) {
+export default function RankingsPodium({ activeTab, onSelectGame, report }: RankingsPodiumProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const playCounts = useAtomValue(playCountsAtom);
-  const fastestTimes = useAtomValue(fastestTimesAtom);
-  const highScores = useAtomValue(highScoresAtom);
   const showButtonRef = useRef<HTMLButtonElement>(null);
   const hideButtonRef = useRef<HTMLButtonElement>(null);
   const hasToggled = useRef(false);
@@ -78,38 +71,20 @@ export default function RankingsPodium({ activeTab, onSelectGame }: RankingsPodi
 
   // The game's fastest time across its levels, and which level it was on
   const getFastestRun = (gameKey: GameType) => {
-    let fastest: { time: number; level: Level } | undefined;
-
-    for (const level of levels) {
-      const key: LevelKey = `${gameKey}:${level}`;
-      const time = fastestTimes[key];
-      if (time !== undefined && (fastest === undefined || time < fastest.time)) {
-        fastest = { time, level };
-      }
-    }
-
-    return fastest;
+    const fastest = report.fastestSuccessfulTimes.find((item) => item.gameType === gameKey);
+    return fastest ? { time: fastest.durationSeconds, level: fastest.level } : undefined;
   };
 
   // The game's best score across its levels, plus the level and how long that run took
   const getBestRun = (gameKey: GameType) => {
-    let best: { score: number; level: Level; timeSeconds: number } | undefined;
-
-    for (const level of levels) {
-      const key: LevelKey = `${gameKey}:${level}`;
-      const highScore = highScores[key];
-      if (highScore && (best === undefined || highScore.score >= best.score)) {
-        best = { score: highScore.score, level, timeSeconds: highScore.timeSeconds };
-      }
-    }
-
-    return best;
+    const best = report.bestScores.find((item) => item.gameType === gameKey);
+    return best ? { score: best.score, level: best.level, timeSeconds: best.durationSeconds } : undefined;
   };
 
   const getRankingValue = (gameKey: GameType): number | undefined => {
     switch (activeTab) {
       case "most-played":
-        return playCounts[gameKey];
+        return report.mostPlayed.find((item) => item.gameType === gameKey)?.attemptCount;
       case "best-score":
         return getBestRun(gameKey)?.score;
       case "fastest-time":
